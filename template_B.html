@@ -458,6 +458,29 @@
 
     .accent-picker input[type="text"].is-invalid { color: #ff8a8a; }
 
+    /* カウントアップ: .countup の数字を、スライドを開いたとき（.step の中なら出したとき）に0から数え上げる。最後の数字はHTMLにそのまま書く */
+    .countup {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* スポットライト: .spot を付けた要素を→キーで1つずつ明るくし、ほかを薄くする */
+    .spot {
+      cursor: pointer;
+      transition: opacity 0.4s ease, filter 0.4s ease, transform 0.6s ease;
+    }
+
+    .slide.has-spot .spot:not(.is-spot) {
+      opacity: 0.25;
+      filter: grayscale(0.6);
+    }
+
+    @media print {
+      .slide.has-spot .spot:not(.is-spot) {
+        opacity: 1 !important;
+        filter: none !important;
+      }
+    }
+
     @media print {
       .accent-picker { display: none !important; }
     }
@@ -917,6 +940,71 @@
         getSteps(slideEl).forEach(el => el.classList.toggle('is-shown', showAll));
       };
 
+      // カウントアップ: .countup の数字を0から数え上げる。instant が true なら最後の数字をすぐ出す
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const runCounts = (root, instant) => {
+        const els = root.matches('.countup') ? [root] : Array.from(root.querySelectorAll('.countup'));
+        els.forEach(el => {
+          if (!el.dataset.final) el.dataset.final = el.textContent.trim();
+          const final = el.dataset.final;
+          const m = final.match(/[\d,]+(\.\d+)?/);
+          const token = {};
+          el._countToken = token;
+          if (!m || instant || reduceMotion) { el.textContent = final; return; }
+          if (el.closest('.step:not(.is-shown)')) return; // 出したときに数える
+          const target = parseFloat(m[0].replace(/,/g, ''));
+          const decimals = m[1] ? m[1].length - 1 : 0;
+          const comma = m[0].includes(',');
+          const head = final.slice(0, m.index);
+          const tail = final.slice(m.index + m[0].length);
+          const fmt = (v) => {
+            let s = v.toFixed(decimals);
+            if (comma) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            return head + s + tail;
+          };
+          const start = performance.now();
+          const dur = 1200;
+          const tick = (now) => {
+            if (el._countToken !== token) return;
+            const t = Math.min((now - start) / dur, 1);
+            el.textContent = fmt(target * (1 - Math.pow(1 - t, 3)));
+            if (t < 1) requestAnimationFrame(tick);
+            else el.textContent = final;
+          };
+          el.textContent = fmt(0);
+          requestAnimationFrame(tick);
+        });
+      };
+
+      // スポットライト: .spot を→キーで1つずつ明るくする。i が -1 なら全部明るい状態から、要素数以上なら全部明るい状態（見終わった）にする
+      const getSpots = (slideEl) => Array.from(slideEl.querySelectorAll('.spot'));
+      const setSpot = (slideEl, i) => {
+        const spots = getSpots(slideEl);
+        if (!spots.length) return;
+        const lit = i >= 0 && i < spots.length;
+        slideEl._spot = lit ? i : (i < 0 ? -1 : spots.length);
+        slideEl.classList.toggle('has-spot', lit);
+        spots.forEach((el, n) => el.classList.toggle('is-spot', lit && n === i));
+      };
+      // dir は 1（次へ）か -1（前へ）。スポットライトを動かしたら true を返す
+      const moveSpot = (slideEl, dir) => {
+        const spots = getSpots(slideEl);
+        if (!spots.length) return false;
+        const cur = slideEl._spot === undefined ? -1 : slideEl._spot;
+        if (dir > 0 && cur >= spots.length) return false;
+        if (dir < 0 && cur < 0) return false;
+        setSpot(slideEl, cur + dir);
+        return true;
+      };
+
+      document.addEventListener('click', (e) => {
+        const spot = e.target.closest('.spot');
+        if (!spot || e.target.closest('[data-drill]')) return;
+        const slideEl = spot.closest('.slide');
+        const i = getSpots(slideEl).indexOf(spot);
+        setSpot(slideEl, slideEl._spot === i ? getSpots(slideEl).length : i); // もう一度押したら全部明るく戻す
+      });
+
       // クリックで深掘り: data-drill="パネルのid" を押すと、同じスライドの .drill-panel が開く
       const closeDrill = (slideEl) => {
         slideEl.classList.remove('has-drill-open');
@@ -979,8 +1067,10 @@
         currentIndex = index;
 
         setSteps(slides[currentIndex], !!showAllSteps);
+        setSpot(slides[currentIndex], showAllSteps ? Infinity : -1);
         slides[currentIndex].classList.add('active');
         updateReveals(slides[currentIndex]);
+        runCounts(slides[currentIndex], !!showAllSteps);
 
         // UI state updates
         prevBtn.disabled = currentIndex === 0;
@@ -1005,9 +1095,11 @@
           closeDrill(slides[currentIndex]); // 詳細を開いているときは、まず閉じる
           return;
         }
+        if (moveSpot(slides[currentIndex], 1)) return;
         const hidden = getSteps(slides[currentIndex]).find(el => !el.classList.contains('is-shown'));
         if (hidden) {
           hidden.classList.add('is-shown');
+          runCounts(hidden, false);
         } else if (currentIndex < slides.length - 1) {
           goToSlide(currentIndex + 1);
         }
@@ -1019,6 +1111,7 @@
           closeDrill(slides[currentIndex]);
           return;
         }
+        if (moveSpot(slides[currentIndex], -1)) return;
         const shown = getSteps(slides[currentIndex]).filter(el => el.classList.contains('is-shown'));
         if (shown.length) {
           shown[shown.length - 1].classList.remove('is-shown');
@@ -1068,7 +1161,7 @@
         slides[0].classList.remove('active');
         goToSlide(restoreIndex, true, true);
       } else {
-        setTimeout(() => updateReveals(slides[0]), 300);
+        setTimeout(() => { updateReveals(slides[0]); runCounts(slides[0], false); }, 300);
       }
     })();
   </script>
