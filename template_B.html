@@ -68,6 +68,14 @@
       justify-content: center;
     }
 
+    /* 文字組み（2026-12-03）: 全体に禁則処理をかけ、見出しは文節で改行する。
+       「時／間」のように言葉の途中で折らないため。auto-phrase は lang="ja" のときに効き、
+       対応していないブラウザ（Safariなど）では通常の改行になる（STYLE_GUIDE 9章②） */
+    body { line-break: strict; }
+    h1, h2, h3, h4, [class*="title"], [class*="kicker"], .statement-text, .poster-display, .poster-jp {
+      word-break: auto-phrase;
+    }
+
     #presentation-viewport {
       width: 100vw; height: 100vh;
       display: flex; align-items: center; justify-content: center;
