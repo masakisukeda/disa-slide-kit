@@ -48,11 +48,11 @@
 
       /* プリセット: Neon Yellow（既定） */
       --volt: #d7ff00;
-      --volt-deep: #a8c400;
+      --volt-deep: #677a00;  /* #d7ff00 を白地4.5:1まで暗くした色（2026-12-03。旧 #a8c400 は1.99:1） */
       --volt-rgb: 215, 255, 0;
 
       --accent: var(--volt);            /* 主アクセント。チップ・バー・塗り */
-      --accent-deep: var(--volt-deep);  /* ライト面で線・記号に使う濃いめ（✓マーク等） */
+      --accent-deep: var(--volt-deep);  /* ライト面の文字ラベル・線・記号に使う濃いめ。白地4.5:1以上 */
       --accent-rgb: var(--volt-rgb);    /* 透過ウォッシュ用。カンマ区切りのRGB値 */
       --accent-on-dark: var(--volt);    /* ダーク面に置く文字・バー。暗い色を指定されたとき明るく逃がす */
       --on-accent: var(--ink-700);      /* アクセント塗りの「上」に乗る文字色 */
@@ -1407,7 +1407,7 @@
        アクセントカラーの自動生成
        表紙に data-accent="#xxxxxx" があれば、そこから派生色を計算して
        CSS変数を上書きする。属性がなければ何もしない（既定色のまま）。
-       ・--accent-deep    ライト面の線・✓記号。白地で3:1を満たすまで暗くする
+       ・--accent-deep    ライト面の文字ラベル・線・✓記号。白地で4.5:1を満たすまで暗くする（2026-12-03 に3:1から上げた）
        ・--accent-on-dark ダーク面の文字・バー。黒地で4.5:1を満たすまで明るくする
        ・--on-accent      アクセント塗りの上に乗る文字。明暗どちらか読める方
        ・--accent-tint    アクセントを8%だけ白に混ぜた面
@@ -1478,7 +1478,7 @@
         if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
         var base = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 
-        var deep = ratio(base, LIGHT) >= 3 ? base : fit(base, LIGHT, -1, 3);
+        var deep = ratio(base, LIGHT) >= 4.5 ? base : fit(base, LIGHT, -1, 4.5);
         var onDark = ratio(base, DARK) >= 4.5 ? base : fit(base, DARK, 1, 4.5);
         var onAccent = ratio(base, INK) >= ratio(base, LIGHT) ? '#2c2c31' : '#ffffff';
         var tint = base.map(function (v) { return Math.round(v * 0.08 + 255 * 0.92); });
