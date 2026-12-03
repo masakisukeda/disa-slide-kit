@@ -133,6 +133,10 @@
     h1, h2, h3, h4, [class*="title"], [class*="kicker"], .statement-text, .poster-display, .poster-jp {
       word-break: auto-phrase;
     }
+    /* 1行の長さ（2026-12-03）: 折り返す本文は1行40字まで。スライド幅いっぱいの
+       本文は1行80字を超え、次の行の頭を目で探しにくい。帯（.takeaway-band・.panel-hint）は
+       箱の幅を変えず、1行に収まるよう文を削る（STYLE_GUIDE 9章②） */
+    .insight-text, .section-lead, .stat-note, .proc-hint, .swimlane-hint { max-width: 40em; }
 
     #presentation-viewport {
       width: 100vw;
@@ -1410,7 +1414,7 @@
       font-weight: 700;
       color: var(--ink-100);
       line-height: 1.6;
-      max-width: 760px;
+      max-width: 40em; /* 1行40字まで（9章②） */
     }
 
     /* ============================================================
@@ -3874,7 +3878,7 @@
               <div class="panel-tags"><span class="panel-tag">キャリア</span></div>
             </div>
             </div>
-            <div class="panel-hint"><strong>使い方のヒント：</strong>「誰の話か」「どの場面で起きるか」「何を持ち帰れるか」まで分解すると、そのままタイトル・登壇者・告知文に展開できます。</div>
+            <div class="panel-hint"><strong>使い方のヒント：</strong>「誰の話か」「どの場面か」「何を持ち帰れるか」に分けると、タイトルと告知文にそのまま使えます。</div>
           </div>
         </div>
         <div class="pattern-note"><strong>使いどころ:</strong> 選択肢・分類・課題の棚卸しなど、<strong>粒度の揃った項目を一覧で見渡して選ばせたいページ</strong>。カード比較（grid-2/3）が「3案を読み込ませる」型なのに対し、これは「12個を眺めて指させる」型。<strong>注意:</strong> バッジは色の役割を増やさず <code>tone-mid</code> / <code>tone-soft</code> のトーン展開で分類する（アクセント1色ルール）。説明文は2行で自動クランプされるので、1項目40字前後に収める。12個を超えるならページを分ける。</div>
@@ -3941,7 +3945,7 @@
         </div>
         <div class="slide-title-area">
           <h2 class="slide-title">As-Is / To-Be / Action アウトライン</h2>
-          <p class="slide-subtitle">テーマを行、AS-IS → TO-BE → ACTION を列に取り、提案全体の筋を1枚で先に見せる型です。課題（ISSUE）はAS-ISの中に書きます。</p>
+          <p class="slide-subtitle">テーマを行、AS-IS → TO-BE → ACTION を列に取り、提案の筋を先に見せる型です。課題はAS-ISに書きます。</p>
         </div>
         <div class="slide-body">
           <div class="ato-outline reveal">
@@ -4454,7 +4458,7 @@
       <!-- ==================== SLIDE 21 (PATTERN 28: ソース相関図) ==================== -->
       <section class="slide slide-light compact-pattern-slide" id="slide-21">
         <div class="slide-header"><img src="./logo.svg" alt="ロゴ"><span class="slide-tag">PATTERN 28</span></div>
-        <div class="slide-title-area"><h2 class="slide-title">ソース相関図（ハブ＆スポーク）</h2><p class="slide-subtitle">「この資料が何からできているか」を1枚で示す型です。提案の出どころを冒頭で開示し、借り物ではないことを伝えます。新規CSSクラスは不要で、インラインSVGだけで構成します。</p></div>
+        <div class="slide-title-area"><h2 class="slide-title">ソース相関図（ハブ＆スポーク）</h2><p class="slide-subtitle">資料が何からできているかを1枚で示し、借り物ではないことを伝える型です。インラインSVGだけで作ります。</p></div>
         <div class="slide-body">
           <svg viewBox="0 -24 1160 454" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto"
             role="img" aria-label="本資料が参照した観点の相関図">
@@ -4867,7 +4871,7 @@
         </div>
         <div class="slide-title-area">
           <h2 class="slide-title">仕組みの全体像（レーン×フェーズ）</h2>
-          <p class="slide-subtitle">「誰が」を横のレーン、「どこまで進んだか」を縦のフェーズに取り、1枚で仕組みの一周を見せる型です。新規CSSクラスは不要で、インラインSVGだけで構成します。</p>
+          <p class="slide-subtitle">「誰が」を横のレーン、「どこまで進んだか」を縦のフェーズに取り、仕組みの一周を1枚で見せる型です。</p>
         </div>
         <div class="slide-body">
           <div class="reveal" style="width:100%">

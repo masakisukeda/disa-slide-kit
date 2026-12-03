@@ -75,6 +75,10 @@
     h1, h2, h3, h4, [class*="title"], [class*="kicker"], .statement-text, .poster-display, .poster-jp {
       word-break: auto-phrase;
     }
+    /* 1行の長さ（2026-12-03）: 折り返す本文は1行40字まで。スライド幅いっぱいの
+       本文は1行80字を超え、次の行の頭を目で探しにくい。帯（.takeaway-band・.panel-hint）は
+       箱の幅を変えず、1行に収まるよう文を削る（STYLE_GUIDE 9章②） */
+    .insight-text, .section-lead, .stat-note, .proc-hint, .swimlane-hint { max-width: 40em; }
 
     #presentation-viewport {
       width: 100vw; height: 100vh;
