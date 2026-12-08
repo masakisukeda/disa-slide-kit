@@ -4459,8 +4459,8 @@
       <section class="slide slide-light compact-pattern-slide" id="slide-21">
         <div class="slide-header"><img src="./logo.svg" alt="ロゴ"><span class="slide-tag">PATTERN 28</span></div>
         <div class="slide-title-area"><h2 class="slide-title">ソース相関図（ハブ＆スポーク）</h2><p class="slide-subtitle">資料が何からできているかを1枚で示し、借り物ではないことを伝える型です。インラインSVGだけで作ります。</p></div>
-        <div class="slide-body">
-          <svg viewBox="0 -24 1160 454" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto"
+        <div class="slide-body" style="min-height:0">
+          <svg viewBox="0 -24 1160 454" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;min-height:0;max-height:100%"
             role="img" aria-label="本資料が参照した観点の相関図">
             <g stroke="var(--ink-500)" stroke-width="1.5" opacity="0.45" fill="none">
               <path d="M285 50 C 340 50, 350 175, 400 200" />
@@ -4818,7 +4818,8 @@
           </div>
           <p class="proc-hint">今の自分はどの工程のディレクションができるか。次はどこへ広げるか。</p>
         </div>
-        <div class="pattern-note"><strong>使いどころ:</strong> ディレクションの守備範囲を相手に指させたいとき。<strong>キャリア棚卸し、役割分担の合意、見積もりのスコープ確認</strong>など、「どこからどこまでをやるのか」がずれている場面で効く。上下2段にすることで、<strong>同じ工程名でも進め方によって役割の切れ目が変わること</strong>が同時に伝わる。<strong>作り方:</strong> ウォーターフォール側は <code>.proc-wf</code> の <code>grid-template-columns</code> でフェーズの幅を変える（既定は 1.1 : 1.8 : 1 : 1.9。工程の厚みに合わせて調整する）。アジャイル側は <code>.proc-sprint</code> を反復ブロック、<code>.proc-milestone</code> を企画・リリースに使い、<code>→</code> でつなぐ。スプリントは2つまで。<strong>注意:</strong> フェーズ見出しだけをアクセント塗りにし、中身のカードには色を足さない（STYLE_GUIDE §0「強調には予算がある」）。1マスの文言は20字以内。超えるならフェーズを分けるか、言葉を短くする。出典は自社の講義資料（2022年）。</div>
+        <!-- PATTERN 32 補足: 使う場面はキャリア棚卸し・役割分担の合意・見積もりのスコープ確認など。上下2段にすると、同じ工程名でも進め方によって役割の切れ目が変わることが伝わる。.proc-wf の grid-template-columns は既定 1.1 : 1.8 : 1 : 1.9。アジャイル側は .proc-sprint を反復ブロック、.proc-milestone を企画・リリースに使い → でつなぐ。中身のカードには色を足さない（STYLE_GUIDE §0「強調には予算がある」）。20字を超えるならフェーズを分けるか言葉を短くする。出典は自社の講義資料（2022年）。 -->
+        <div class="pattern-note"><strong>使いどころ:</strong> 守備範囲を指さして合意したいとき。<strong>注意:</strong> 色はフェーズ見出しだけ、1マスは20字以内、スプリントは2つまで。</div>
         <div class="slide-footer">
           <span>〇〇株式会社</span>
           <span class="slide-page-number">26 / 41</span>
@@ -4942,7 +4943,8 @@
             </svg>
           </div>
         </div>
-        <div class="pattern-note"><strong>使いどころ:</strong> キックオフや制度説明の冒頭で、<strong>「誰が・どの順で動いて、結果がどこへ戻るか」を1枚に畳みたいとき。</strong> PATTERN 07（横型ステップフロー）は1本の直線、PATTERN 31（スイムレーン）は時間軸上のバー。<strong>主体が複数あって、かつ最後が起点に戻る（一周する）ならこの型。</strong> <strong>作り方:</strong> レーン帯は <code>y=28 / 124 / 220 / 316</code>（高さ90・間隔96）、カードは <code>x=173 / 419 / 665 / 911</code>（幅214・高さ64、レーン上端+13）に置く。フェーズ見出しの <code>x</code> はカードの中心（280 / 526 / 772 / 1018）に合わせる。レーン名の左側は <strong>x=165 までが上限</strong>（それ以上伸ばすと1列目のカードに潜る）。矢印はカード枠の外側から引き、折れ線は <code>L</code> の直角だけで書く。<strong>注意:</strong> <strong>カードは1レーンに3つまで、レーンは4本まで。</strong> 埋まっていないマスは空けたままにする（空白が「そのレーンは動いていない」を語る）。枠線2pxのアクセント枠は本筋のカードだけ、<strong>1枚につき4つまで</strong>（STYLE_GUIDE §0「強調には予算がある」）。破線は「本筋から外れる動き」専用。カード見出しは9字前後、補足は1行に収まる長さにする。座標直書きなので、<strong>文言を大きく変えたら必ずブラウザで折り返しを確認する。</strong></div>
+        <!-- PATTERN 34 補足: レーン帯は y=28 / 124 / 220 / 316（高さ90・間隔96）。カードは x=173 / 419 / 665 / 911（幅214・高さ64、レーン上端+13）。フェーズ見出しの x はカードの中心（280 / 526 / 772 / 1018）。レーン名が x=165 を超えると1列目のカードに潜る。折れ線は L の直角だけで書く。埋まっていないマスは空けたままにする（そのレーンが動いていないことを示す）。アクセント枠は枠線2pxで本筋のカードだけ（STYLE_GUIDE §0「強調には予算がある」）。カード見出しは9字前後、補足は1行に収まる長さにする。座標直書きなので文言を大きく変えたら折り返しを確認する。 -->
+        <div class="pattern-note"><strong>使いどころ:</strong> 主体が複数あり、最後に起点へ戻る仕組みを1枚で見せたいとき（直線は PATTERN 07、時間軸は PATTERN 31）。<strong>作り方:</strong> 座標は直前のコメントのとおり。レーン名は x=165 まで、矢印はカード枠の外から直角の折れ線で引く。<strong>注意:</strong> カードは1レーン3つまで、レーンは4本まで。アクセント枠は1枚4つまで、破線は本筋から外れる動きだけに使う。文言を変えたらブラウザで折り返しを確かめる。</div>
         <div class="slide-footer">
           <span>〇〇株式会社</span>
           <span class="slide-page-number">28 / 41</span>
