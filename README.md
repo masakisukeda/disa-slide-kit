@@ -14,6 +14,7 @@ GitHubのファイル一覧では `.html` がソースコードとして表示�
 - **[パターン集を見る](https://masakisukeda.github.io/disa-slide-kit/patterns.html)** — 33パターンのカタログ
 - **[テンプレートを見る](https://masakisukeda.github.io/disa-slide-kit/template.html)** — 新規作成の起点（パターンA）
 - **[パターンBを見る](https://masakisukeda.github.io/disa-slide-kit/template_B.html)** — 2色刷り・網点写真・特大の文字のテンプレート
+- **[パターンBの見本集を見る](https://masakisukeda.github.io/disa-slide-kit/patterns_B.html)** — パターンBで使う28型のカタログ
 
 矢印キー（← →）でスライドを送れます。表紙の右下のピッカーで色も試せます。
 
@@ -24,6 +25,7 @@ GitHubのファイル一覧では `.html` がソースコードとして表示�
 | `template.html` | 新規作成の起点。1ページ=1スライドの構造、ナビゲーション、印刷レイアウト込みで6枚ぶん |
 | `template_B.html` | パターンB。レコードジャケットのような「2色刷り＋網点写真＋特大の詰め組み」の見た目。仕組みは `template.html` と同じで、見た目だけが違う。表紙・中表紙・ステートメント・3つ並び・主役の数字・写真＋文の6枚ぶん。ルールの違いは `STYLE_GUIDE.md` 1章「パターンB」 |
 | `patterns.html` | レイアウト部品のカタログ。比較テーブル、Before/Afterフロー、4象限、ロードマップ、タイムライン、目次、中表紙、数値ハイライト、人物紹介など33パターン |
+| `patterns_B.html` | パターンBの型のカタログ。一覧・日付つきの流れ・4つ並び・数字を矢印でつなぐ図・置き場のハブ図・期間×層のマトリクスなど28型。各ページの注記に使いどころ・作り方・注意を書いてある |
 | `STYLE_GUIDE.md` | 作成ルール。構成の決め方、配色、文字サイズ、PDF書き出しの手順と失敗例まで |
 | `logo.svg` | 差し替え用のプレースホルダロゴ |
 | `profile-photo.svg` | 差し替え用のプレースホルダ顔写真 |
@@ -35,7 +37,7 @@ GitHubのファイル一覧では `.html` がソースコードとして表示�
 2. `template.html`（パターンBなら `template_B.html`）を案件用のフォルダへコピーして `index.html` にリネームする
 3. `logo.svg` と `profile-photo.svg` を同じフォルダに置き、**自社のものに差し替える**
 4. ブラウザで `index.html` を開く。矢印キーでスライドが送れる
-5. 部品が要るときは `patterns.html` をブラウザで開き、使いたいスライドの
+5. 部品が要るときは `patterns.html`（パターンBなら `patterns_B.html`）をブラウザで開き、使いたいスライドの
    HTMLと対応するCSSブロックを `index.html` へコピーする
 
 ### 色を変える

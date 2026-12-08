@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta http-equiv="X-UA-Compatible" content="ie=edge">
+
+  <title>スライドレイアウトパターン集（パターンB）</title>
+  <meta name="description" content="DiSA提案スライド パターンBのレイアウトパターンカタログ">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&amp;icon_names=lightbulb,trending_up&amp;display=block" rel="stylesheet">
+  
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="googlebot" content="noindex,nofollow">
+
+  <style>
+    /* ===================================================================
+       パターンB（2026-11-24 追加。標準の template.html がパターンA）
+       レコードジャケットのような「2色刷り＋網点写真＋特大の詰め組み」の見た目。
+       使う色は2つだけ。
+         --paper … 紙の色（表紙の data-accent で決める。明るい色にする）
+         --duo   … インクの色（paper と同じ色相の濃い色。スクリプトが自動計算）
+       白・黒・グレーは使わない。濃淡は --duo の透明度で付ける。
+       =================================================================== */
+    :root {
+      --paper: #d7ff00;
+      --paper-rgb: 242, 56, 155;
+      --duo: #4d0a2c;
+      --duo-rgb: 77, 10, 44;
+
+      /* このテーマ専用の特大サイズ。標準の10段（--fs-*）に足すもの */
+      --fs-poster: 150px;      /* 表紙・中表紙の英字。1行10字まで */
+      --fs-poster-mid: 104px;  /* 数字・英字の見出し */
+      --fs-poster-jp: 64px;    /* 和文の大見出し。1行12字まで */
+      --fs-poster-stat: 300px;  /* 主役の数字（1枚に1つ） */
+      --fs-poster-ghost: 380px; /* 中表紙の背景に薄く置く章番号 */
+      --fs-poster-unit: 120px;  /* 主役の数字につける単位 */
+      --fs-poster-name: 34px;   /* ヘッダーの英字の名前 */
+      --fs-poster-col: 22px;    /* 3つ並びの見出し */
+
+      --fs-title-lead: 40px;
+      --fs-title-slide: 28px;
+      --fs-card-title: 16px;
+      --fs-subtitle: 14px;
+      --fs-body: 13px;
+      --fs-caption: 11px;
+      --fs-label: 10px;
+
+      --primary-dark: #0b0b0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--primary-dark);
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      font-feature-settings: "palt";
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 文字組み（2026-12-03）: 全体に禁則処理をかけ、見出しは文節で改行する。
+       「時／間」のように言葉の途中で折らないため。auto-phrase は lang="ja" のときに効き、
+       対応していないブラウザ（Safariなど）では通常の改行になる（STYLE_GUIDE 9章②） */
+    body { line-break: strict; }
+    h1, h2, h3, h4, [class*="title"], [class*="kicker"], .statement-text, .poster-display, .poster-jp {
+      word-break: auto-phrase;
+    }
+    /* 1行の長さ（2026-12-03）: 折り返す本文は1行40字まで。スライド幅いっぱいの
+       本文は1行80字を超え、次の行の頭を目で探しにくい。帯（.takeaway-band・.panel-hint）は
+       箱の幅を変えず、1行に収まるよう文を削る（STYLE_GUIDE 9章②） */
+    .insight-text, .section-lead, .stat-note, .proc-hint, .swimlane-hint { max-width: 40em; }
+
+    #presentation-viewport {
+      width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+
+    #presentation-wrapper {
+      width: 1280px; height: 720px;
+      position: relative; flex-shrink: 0;
+      transform-origin: center center;
+      background: var(--paper);
+      box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute; inset: 0;
+      width: 1280px; height: 720px;
+      opacity: 0; pointer-events: none; visibility: hidden;
+      transition: opacity 0.5s ease, visibility 0.5s;
+      padding: 40px 64px 30px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      z-index: 1;
+      overflow: hidden;
+    }
+    .slide.active { opacity: 1; pointer-events: auto; visibility: visible; z-index: 2; }
+
+    /* 面は2種類。紙の面（ふつう）と、インクを敷いた面（強調・区切り） */
+    .slide-paper { background: var(--paper); color: var(--duo); }
+    .slide-ink   { background: var(--duo);   color: var(--paper); }
+
+    /* ---------- ヘッダー：ロゴの箱＋英字の名前（ジャケットの上の帯） ---------- */
+    .poster-head {
+      position: relative; z-index: 3;
+      display: flex; align-items: center; gap: 16px;
+      padding-bottom: 12px;
+      border-bottom: 3px solid currentColor;
+    }
+    /* ロゴは箱を付けず、文字だけをインクの色にする（インクの面では紙の色）。
+       ロゴの画像そのものを、body 冒頭の SVG フィルター（#logo-duo / #logo-paper）で塗り替える。
+       以前は色の四角を重ねていたが、拡大表示で四角の端が薄い線に見えたのでやめた（2026-11-24） */
+    .logo-box { display: inline-flex; align-items: center; height: 44px; }
+    .logo-box img { height: 34px; filter: url(#logo-duo); }
+    .slide-ink .logo-box img { filter: url(#logo-paper); }
+    .logo-filters { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .logo-filters #logo-duo feFlood { flood-color: var(--duo); }
+    .logo-filters #logo-paper feFlood { flood-color: var(--paper); }
+
+    /* ロゴは表紙だけに出す。2枚目以降はヘッダーの英字の名前だけにする（2026-11-24 すけさん） */
+    .slide:not(#slide-1) .logo-box { display: none; }
+
+    .poster-name {
+      font-family: 'Inter', sans-serif;
+      font-size: var(--fs-poster-name); font-weight: 900;
+      letter-spacing: -0.035em; line-height: 1;
+      text-transform: uppercase;
+    }
+    .poster-tag {
+      margin-left: auto;
+      font-family: 'Inter', sans-serif;
+      font-size: var(--fs-caption); font-weight: 900;
+      letter-spacing: 0.14em; text-transform: uppercase;
+    }
+
+    /* ---------- フッター：右下にクレジット1行（ジャケットの下の小さい行） ---------- */
+    .poster-foot {
+      position: relative; z-index: 3;
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      font-size: var(--fs-label); font-weight: 700;
+      letter-spacing: 0.08em;  /* 大文字にしない（DiSA が DISA になるため） */
+    }
+    .slide-page-number { font-weight: 900; }
+
+    /* ---------- 文字 ---------- */
+    .poster-display {
+      font-family: 'Inter', sans-serif;
+      font-size: var(--fs-poster); font-weight: 900;
+      letter-spacing: -0.055em; line-height: 0.84;
+      text-transform: uppercase;
+      margin-left: -0.04em;
+    }
+    .poster-display.is-mid { font-size: var(--fs-poster-mid); }
+    .poster-jp {
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: var(--fs-poster-jp); font-weight: 900;
+      letter-spacing: -0.04em; line-height: 1.12;
+    }
+    .poster-title {
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: var(--fs-title-lead); font-weight: 900;
+      letter-spacing: -0.03em; line-height: 1.2;
+    }
+    .poster-sub {
+      font-size: var(--fs-subtitle); font-weight: 700;
+      line-height: 1.6; margin-top: 10px;
+    }
+    /* チェッカー（check_slide.py）が読む見出しの印。見た目は外側の poster-* が決める */
+    .slide-title, .slide-subtitle { font: inherit; letter-spacing: inherit; margin: 0; }
+
+    .poster-label {
+      font-family: 'Inter', sans-serif;
+      font-size: var(--fs-caption); font-weight: 900;
+      letter-spacing: 0.14em; text-transform: uppercase;
+    }
+
+    .slide-body {
+      position: relative; z-index: 2;
+      flex-grow: 1;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 16px 0;
+    }
+
+    /* ---------- 網点写真（2色の写真）----------
+       使い方: <div class="halftone"><img src="写真"></div>
+       写真の暗い所は --duo、明るい所は --paper になり、上に網点が乗る。
+       元の写真の色は何でもよい（白黒にしてから2色に置き換える）。 */
+    .halftone {
+      position: relative; overflow: hidden; isolation: isolate;
+      background: var(--duo);
+    }
+    .halftone img {
+      display: block; width: 100%; height: 100%;
+      object-fit: cover; object-position: center 20%;
+      filter: grayscale(1) contrast(1.15) brightness(1.08);
+      mix-blend-mode: screen;
+    }
+    /* 明るい所を紙の色に置き換える */
+    .halftone::before {
+      content: ''; position: absolute; inset: 0; z-index: 1;
+      background: var(--paper); mix-blend-mode: darken; pointer-events: none;
+    }
+    /* 網点。紙の色の点を細かく重ねて、印刷の粗さを出す */
+    .halftone::after {
+      content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+      background-image: radial-gradient(circle, rgba(var(--paper-rgb), 0) 0 1.1px, rgba(var(--paper-rgb), 0.55) 1.9px);
+      background-size: 4px 4px;
+    }
+    /* 文字を上に重ねる写真は、全体を薄くして文字を読めるようにする */
+    .halftone.is-faded img { opacity: 0.62; }
+    /* マウスを乗せると元の写真に戻す（2026-11-25 すけさん）。表紙は文字の層がマウスを素通りさせる */
+    .halftone img, .halftone::before, .halftone::after { transition: opacity 0.3s, filter 0.3s; }
+    .halftone:hover img { filter: none; mix-blend-mode: normal; opacity: 1; }
+    .halftone:hover::before, .halftone:hover::after { opacity: 0; }
+    .p-cover .slide-body, .p-cover .poster-head { pointer-events: none; }
+    .p-cover .slide-body a, .p-cover .poster-head a { pointer-events: auto; }
+
+    /* ---------- 1. 表紙 ---------- */
+    .p-cover .halftone {
+      position: absolute; left: 0; right: 44%; bottom: 0; height: 64%;  /* 写真は左に寄せ、右下の和文は紙の上に置く */
+      z-index: 1;
+    }
+    .p-cover .slide-body { justify-content: flex-start; padding-top: 18px; }
+    .p-cover .cover-jp {
+      position: absolute; right: 0; bottom: 64px; max-width: 44%; text-wrap: balance;  /* 写真に重ならない幅で折り返す */
+      text-align: right;
+    }
+    .p-cover .cover-jp .poster-title { font-size: 40px; }
+
+    /* ---------- 2. 中表紙 ---------- */
+    .p-section .slide-body { justify-content: flex-end; padding-bottom: 28px; }
+    .p-section .section-no {
+      position: absolute; right: -8px; top: -30px;
+      font-family: 'Inter', sans-serif; font-weight: 900;
+      font-size: var(--fs-poster-ghost); letter-spacing: -0.07em; line-height: 0.8;
+      opacity: 0.16;
+    }
+    .p-section .poster-title { margin-top: 26px; }
+
+    /* ---------- 3. ステートメント ---------- */
+    .p-statement .slide-body { justify-content: center; }
+    .p-statement .poster-jp { font-size: 76px; }
+    .p-statement .poster-sub { margin-top: 28px; max-width: 760px; font-size: var(--fs-card-title); }
+
+    /* ---------- 4. 3つ並び ---------- */
+    .poster-head-title { margin-bottom: 6px; }
+    .poster-cols {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 0;
+      border-top: 3px solid currentColor;
+      margin-top: 22px;
+    }
+    .poster-col {
+      padding: 18px 26px 4px 0;
+    }
+    .poster-col + .poster-col { padding-left: 26px; border-left: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .poster-col .num {
+      font-family: 'Inter', sans-serif; font-weight: 900;
+      font-size: var(--fs-poster-mid); letter-spacing: -0.06em; line-height: 0.85;
+    }
+    .poster-col h3 {
+      font-size: var(--fs-poster-col); font-weight: 900; letter-spacing: -0.02em;
+      margin: 16px 0 8px; line-height: 1.3;
+    }
+    .poster-col p { font-size: var(--fs-body); font-weight: 600; line-height: 1.7; }
+
+    /* ---------- 5. 主役の数字 ---------- */
+    .p-stat .slide-body { flex-direction: row; align-items: center; gap: 56px; }
+    .p-stat .stat-big {
+      font-family: 'Inter', sans-serif; font-weight: 900;
+      font-size: var(--fs-poster-stat); letter-spacing: -0.075em; line-height: 0.8;
+      margin-left: -0.05em;
+    }
+    .p-stat .stat-big small { font-size: var(--fs-poster-unit); letter-spacing: -0.04em; }
+    .p-stat .stat-text { max-width: 440px; }
+    .p-stat .stat-text .poster-sub { font-size: var(--fs-card-title); }
+    .p-stat .stat-note { margin-top: 18px; font-size: var(--fs-caption); font-weight: 600; opacity: 0.8; }
+
+    /* ---------- 6. 写真＋文（担当者など） ---------- */
+    .p-photo { padding-left: 0; }
+    .p-photo .poster-head, .p-photo .poster-foot { margin-left: 64px; }
+    .p-photo .slide-body { flex-direction: row; justify-content: flex-start; align-items: stretch; gap: 56px; padding: 20px 64px 16px 0; }
+    .p-photo .halftone { width: 480px; flex-shrink: 0; }
+    .p-photo .photo-text { display: flex; flex-direction: column; justify-content: center; }
+    .p-photo .profile-list { list-style: none; margin-top: 22px; border-top: 3px solid currentColor; }
+    .p-photo .profile-list li {
+      display: grid; grid-template-columns: 112px 1fr; gap: 16px;
+      padding: 10px 0; border-bottom: 1px solid rgba(var(--duo-rgb), 0.45);
+      font-size: var(--fs-body); font-weight: 600; line-height: 1.6;
+    }
+    .p-photo .profile-list li span { font-family: 'Inter', sans-serif; font-weight: 900; font-size: var(--fs-caption); letter-spacing: 0.12em; padding-top: 2px; }
+
+    /* インク面では区切り線を紙の色に */
+    .slide-ink .poster-col + .poster-col,
+    .slide-ink .profile-list li { border-color: rgba(var(--paper-rgb), 0.45); }
+
+
+    /* ===================================================================
+       ここから下は patterns_B.html で足した型。PATTERN B-xx の番号で探す。
+       使うときは、使う型の CSS ブロックとスライドの HTML をそのまま案件の index.html にコピーする。
+       template_B.html にある型（表紙・中表紙・ステートメント・3つ並び・主役の数字・写真＋文）は上の 1〜6 に入っている
+       =================================================================== */
+
+    /* ---------- パターン注記（カタログ専用・案件へはコピーしない） ---------- */
+    .pattern-note {
+      position: relative; z-index: 3;
+      font-size: var(--fs-caption); font-weight: 600; line-height: 1.6;
+      border: 1px dashed rgba(var(--duo-rgb), 0.6);
+      padding: 6px 12px; margin-bottom: 8px;
+    }
+    .slide-ink .pattern-note { border-color: rgba(var(--paper-rgb), 0.6); }
+    .pattern-note strong { font-weight: 900; margin-right: 4px; }
+    .pattern-note code { font-family: 'Inter', monospace; font-size: var(--fs-label); font-weight: 700; }
+
+    /* ---------- 共通の小さい部品（B-05 以降の多くで使う） ----------
+       .poster-band … 本文の下に置く1行のまとめ。太い罫の下に「見出し＋文」
+       .col-list    … 列の中の短い箇条書き。細い罫で区切る
+       .col-tag     … 列の最後に置く「やること」などの1行
+       .rows-note   … 一覧・図の下の注記（※）
+       .kind-label  … タイトルの上の「事実｜◯◯から」の1行 */
+    .poster-band {
+      margin-top: 16px; padding-top: 10px; border-top: 3px solid currentColor;
+      font-size: var(--fs-body); font-weight: 700; line-height: 1.6;
+    }
+    .poster-band strong { font-family: 'Inter', 'Noto Sans JP', sans-serif; font-weight: 900; margin-right: 12px; }
+    .col-list { list-style: none; margin-top: 6px; }
+    .col-list li { font-size: var(--fs-body); font-weight: 600; line-height: 1.6; padding: 4px 0; border-top: 1px solid rgba(var(--duo-rgb), 0.35); }
+    .slide-ink .col-list li { border-color: rgba(var(--paper-rgb), 0.35); }
+    .col-list a { color: inherit; }
+    .col-tag { display: block; margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(var(--duo-rgb), 0.45); font-size: var(--fs-body); font-weight: 700; line-height: 1.5; }
+    .col-tag b { font-family: 'Inter', 'Noto Sans JP', sans-serif; font-size: var(--fs-label); font-weight: 900; letter-spacing: 0.12em; margin-right: 8px; }
+    .slide-ink .col-tag { border-color: rgba(var(--paper-rgb), 0.45); }
+    .poster-col .poster-label { margin-bottom: 4px; }
+    .rows-note { margin-top: 12px; font-size: var(--fs-caption); font-weight: 600; opacity: 0.8; }
+    .kind-label { margin-bottom: 10px; }
+    .slide-source { position: relative; z-index: 2; font-size: var(--fs-label); font-weight: 600; line-height: 1.5; opacity: 0.85; }
+    .slide-source a { color: inherit; }
+
+    /* 情報の多いページ（.p-dense）は見出しを34pxにし、上下の余白を詰める */
+    .p-dense .poster-title:has(> .slide-title) { font-size: var(--fs-poster-name); }
+    .p-dense .poster-sub { margin-top: 6px; }
+    .p-dense .poster-cols { margin-top: 14px; }
+    .p-dense .slide-body { padding: 8px 0; }
+
+    /* ---------- 列数違い（B-06 の 3つ並びに足す） ---------- */
+    .poster-cols.is-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .poster-cols.is-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .poster-cols.is-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .poster-cols.is-4 .poster-col { padding-right: 20px; }
+    .poster-cols.is-4 .poster-col + .poster-col { padding-left: 20px; }
+    .poster-cols.is-5 .poster-col { padding-right: 16px; }
+    .poster-cols.is-5 .poster-col + .poster-col { padding-left: 16px; }
+
+    /* ============================================================
+       PATTERN B-03: 目指す状態（TO BE の大見出し）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .p-goal .slide-body { justify-content: center; }
+    .p-goal .poster-display { margin-bottom: 18px; }
+
+    /* ============================================================
+       PATTERN B-05: 言葉＋循環（ステートメントの下に、戻ってくる流れを置く）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .p-teach .slide-body { justify-content: center; }
+    .teach-top { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; align-items: end; }
+    .teach-top .poster-jp { font-size: var(--fs-poster-mid); line-height: 1; }
+    .teach-top .poster-sub { margin-top: 24px; font-size: var(--fs-card-title); }
+    .teach-text h3 { font-size: var(--fs-poster-col); font-weight: 900; line-height: 1.35; margin: 6px 0 6px; }
+    .teach-text p { font-size: var(--fs-body); font-weight: 600; line-height: 1.7; }
+    .teach-text .poster-band { margin-top: 10px; }
+    .cycle-b { display: grid; grid-template-columns: 1fr 120px; margin-top: 26px; }
+    .cycle-b .poster-cols { margin-top: 0; }
+    .cycle-b .poster-col h3 { margin-top: 10px; }
+    .cycle-back { position: relative; border-top: 3px solid currentColor; border-left: 1px solid rgba(var(--duo-rgb), 0.45); padding: 14px 0 0 22px; }
+    .cycle-back::before {
+      content: '→'; position: absolute; left: -13px; top: 16px;
+      font-family: 'Inter', sans-serif; font-weight: 900; font-size: var(--fs-subtitle);
+      background: var(--paper); line-height: 1; padding: 2px;
+    }
+    .cycle-back strong { display: block; font-family: 'Noto Sans JP', sans-serif; font-size: var(--fs-poster-jp); font-weight: 900; line-height: 1; }
+    .cycle-back span { display: block; margin-top: 8px; font-family: 'Noto Sans JP', sans-serif; font-weight: 900; font-size: var(--fs-poster-name); line-height: 1; }
+
+    /* ============================================================
+       PATTERN B-09: よい行動とよくない行動の対（4つ並びの中に GOOD / BAD を並べる）
+       出典: 広報の現状整理の資料（2026-12）
+       ============================================================ */
+    .gb-cols .poster-col h3 { margin: 4px 0 10px; }
+    .gb-en { display: block; font-family: 'Inter', sans-serif; font-size: var(--fs-label); font-weight: 800; letter-spacing: 0.08em; }
+    .gb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+    .gb-list li { display: grid; gap: 1px; font-size: var(--fs-caption); line-height: 1.4; }
+    .gb-good { font-weight: 800; }
+    .gb-good::before { content: "GOOD "; font-family: 'Inter', sans-serif; font-size: var(--fs-label); font-weight: 900; }
+    .gb-bad { font-weight: 500; opacity: 0.7; }
+    .gb-bad::before { content: "BAD "; font-family: 'Inter', sans-serif; font-size: var(--fs-label); font-weight: 900; }
+
+    /* ============================================================
+       PATTERN B-10: 2つの軸と大きな和文（＋でつなぐ2列）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .poster-cols.is-plus .poster-col { position: relative; }
+    .poster-cols.is-plus .poster-col + .poster-col::before {
+      content: '+'; position: absolute; left: -16px; top: 30px;
+      font-family: 'Inter', sans-serif; font-weight: 900; font-size: var(--fs-poster-name); line-height: 1;
+      background: var(--paper); padding: 0 6px;
+    }
+    .axis-key { display: flex; align-items: baseline; gap: 16px; margin: 6px 0 4px; }
+    .axis-key strong { font-family: 'Noto Sans JP', sans-serif; font-size: var(--fs-poster-jp); font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
+    .axis-key span { font-size: var(--fs-body); font-weight: 700; }
+
+    /* ============================================================
+       PATTERN B-11・B-12: 一覧（太い罫の下に、細い罫で行を区切る）
+       出典: 広報の現状整理の資料（2026-12）。最初は座談会の企画骨子（2026-11）
+       ============================================================ */
+    .poster-rows { list-style: none; border-top: 3px solid currentColor; margin-top: 18px; }
+    .poster-rows li {
+      display: grid; grid-template-columns: 170px 1fr 190px; gap: 20px; align-items: baseline;
+      padding: 9px 0; border-bottom: 1px solid rgba(var(--duo-rgb), 0.45);
+    }
+    .poster-rows .row-time { font-family: 'Inter', 'Noto Sans JP', sans-serif; font-size: var(--fs-card-title); font-weight: 900; letter-spacing: -0.01em; }
+    .poster-rows .row-what { font-size: var(--fs-card-title); font-weight: 700; line-height: 1.5; }
+    .poster-rows .row-who { font-size: var(--fs-body); font-weight: 600; text-align: right; }
+    .poster-rows .rows-head span { font-family: 'Inter', 'Noto Sans JP', sans-serif; font-size: var(--fs-caption); font-weight: 900; letter-spacing: 0.12em; }
+    .poster-rows .row-time a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+    .poster-rows.is-tight li { padding: 6px 0; }
+    .slide-ink .poster-rows li { border-color: rgba(var(--paper-rgb), 0.45); }
+    /* 1列目が長い（資料名など）とき */
+    .poster-rows.is-src li { grid-template-columns: 330px 1fr 130px; }
+    .poster-rows.is-src .row-who { font-family: 'Inter', sans-serif; font-weight: 900; }
+    /* 2列目と3列目が文のとき（B-12） */
+    .poster-rows.is-wide li { grid-template-columns: 220px 1fr 1fr; }
+    .poster-rows.is-wide .row-what, .poster-rows.is-wide .row-who { font-size: var(--fs-body); font-weight: 600; line-height: 1.6; text-align: left; }
+    .poster-rows.is-wide.is-inv li { padding: 4px 0; }
+
+    /* ============================================================
+       PATTERN B-13: 小さいパネルの敷き詰め（5列。6列は .is-6）
+       出典: 広報の現状整理の資料（2026-12）。パターンAの PATTERN 29 を罫線だけにしたもの
+       ============================================================ */
+    .panel-grid.neta-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 10px; margin-top: 16px; }
+    .panel-grid.neta-grid.is-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .neta-grid .panel-card { border: 1px solid rgba(var(--duo-rgb), 0.75); padding: 8px 10px 9px; }
+    .neta-grid .panel-card-header { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+    .neta-grid .panel-no { font-size: var(--fs-label); font-weight: 900; }
+    .neta-grid .panel-badge { font-size: var(--fs-label); font-weight: 700; white-space: nowrap; }
+    .neta-grid .panel-title { font-size: var(--fs-card-title); font-weight: 900; line-height: 1.4; margin-top: 4px; }
+    .neta-grid .panel-desc { font-size: var(--fs-caption); font-weight: 600; line-height: 1.55; margin-top: 3px; }
+
+    /* ============================================================
+       PATTERN B-14: 空欄（未定）の一覧
+       出典: 広報の現状整理の資料（2026-12）。パターンAの PATTERN 40＋29 を2色にしたもの
+       ============================================================ */
+    .panel-grid.tbd-index {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin-top: 18px;
+    }
+    .tbd-index .panel-card { border: 1px dashed rgba(var(--duo-rgb), 0.75); padding: 10px 14px 11px; }
+    .tbd-index .panel-card.is-first { border: 3px solid currentColor; padding: 8px 12px 9px; }
+    .tbd-index .panel-card-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .tbd-index .panel-title { font-size: var(--fs-card-title); font-weight: 900; }
+    .tbd-index .panel-badge { font-size: var(--fs-label); font-weight: 900; letter-spacing: 0.12em; white-space: nowrap; }
+    .tbd-index .panel-desc { font-size: var(--fs-caption); font-weight: 600; line-height: 1.6; margin-top: 4px; }
+
+    /* ============================================================
+       PATTERN B-15: 種類ごとの一覧＋サンプルの抜粋
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .kata-b { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0 40px; margin-top: 16px; align-items: start; }
+    .kata-rows { border-top: 3px solid currentColor; }
+    .kata-rows > div { display: grid; grid-template-columns: 118px 1fr; gap: 0 12px; padding: 11px 0; border-bottom: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .kata-rows h3 { font-size: var(--fs-card-title); font-weight: 900; line-height: 1.4; }
+    .kata-rows ul { list-style: none; display: flex; flex-wrap: wrap; row-gap: 4px; }
+    .kata-rows li { font-size: var(--fs-body); font-weight: 600; line-height: 1.55; }
+    .kata-rows li + li { border-left: 1px solid rgba(var(--duo-rgb), 0.45); margin-left: 10px; padding-left: 10px; }
+    .doc-b { border-top: 3px solid currentColor; padding-top: 8px; }
+    .doc-b .doc-head { font-size: var(--fs-card-title); font-weight: 900; line-height: 1.4; margin: 2px 0 2px; }
+    .doc-b .doc-sec { margin-top: 8px; font-size: var(--fs-caption); font-weight: 900; letter-spacing: 0.06em; }
+    .doc-b .col-list { margin-top: 2px; }
+    .doc-b .col-list li { padding: 3px 0; }
+
+    /* ============================================================
+       PATTERN B-16・B-17: 左右2つに分ける（左に見出しと手順、右にサンプルや図）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; align-items: start; }
+    .split .poster-band { margin-top: 14px; }
+    .step-list { list-style: none; border-top: 3px solid currentColor; }
+    .step-list li { display: grid; grid-template-columns: 52px 1fr; gap: 0 12px; padding: 11px 0; border-bottom: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .step-list b { font-family: 'Inter', sans-serif; font-weight: 900; font-size: 40px; letter-spacing: -0.05em; line-height: 0.9; }
+    .step-list strong { display: block; font-size: var(--fs-card-title); font-weight: 900; line-height: 1.4; }
+    .step-list span { display: block; font-size: var(--fs-body); font-weight: 600; line-height: 1.6; }
+    /* 用語のサンプル（B-16） */
+    .term-entry { padding: 10px 0; border-bottom: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .term-entry .term-head strong { font-size: var(--fs-poster-col); font-weight: 900; }
+    .term-entry .term-head span { margin-left: 10px; font-size: var(--fs-caption); font-weight: 700; }
+    .term-entry dl { display: grid; grid-template-columns: 100px 1fr; gap: 3px 10px; margin-top: 6px; font-size: var(--fs-body); line-height: 1.5; }
+    .term-entry dt { font-size: var(--fs-caption); font-weight: 900; padding-top: 1px; }
+    .term-entry dd { font-weight: 600; }
+    .link-note { margin-top: 12px; font-size: var(--fs-body); font-weight: 700; }
+    .link-note a { color: inherit; }
+    /* レーダー図（B-17）。いまの状態は塗り、次の目標は点線 */
+    .radar-b { margin-top: 14px; border-top: 3px solid currentColor; padding-top: 8px; }
+    .radar-b svg { display: block; width: 100%; height: auto; max-height: 290px; }
+    .radar-b .rg { fill: none; stroke: rgba(var(--duo-rgb), 0.35); stroke-width: 1; }
+    .radar-b .r-goal { fill: rgba(var(--duo-rgb), 0.1); stroke: var(--duo); stroke-width: 2; stroke-dasharray: 5 3; }
+    .radar-b .r-now { fill: rgba(var(--duo-rgb), 0.78); stroke: var(--duo); stroke-width: 1.5; }
+    .radar-b text { fill: var(--duo); font-family: 'Noto Sans JP', sans-serif; }
+    .radar-legend { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; font-size: var(--fs-caption); font-weight: 700; }
+    .radar-legend i { display: inline-block; width: 20px; height: 10px; margin-left: 14px; }
+    .radar-legend .lg-now { background: rgba(var(--duo-rgb), 0.78); }
+    .radar-legend .lg-goal { border: 2px dashed var(--duo); }
+
+    /* ============================================================
+       PATTERN B-18: 日付つきの流れ（3列×2段）
+       出典: 広報の現状整理の資料（2026-12）
+       ============================================================ */
+    .poster-steps {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-top: 3px solid currentColor; margin-top: 18px;
+    }
+    .poster-step { padding: 14px 24px 16px 0; border-bottom: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .poster-step:not(:nth-child(3n+1)) { padding-left: 24px; border-left: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .poster-step .step-date { font-family: 'Inter', sans-serif; font-size: var(--fs-poster-col); font-weight: 900; letter-spacing: -0.02em; line-height: 1; }
+    .poster-step h3 { font-size: var(--fs-card-title); font-weight: 900; margin: 8px 0 6px; }
+    .poster-step p { font-size: var(--fs-body); font-weight: 600; line-height: 1.65; }
+
+    /* ============================================================
+       PATTERN B-19: 矢印でつなぐ列（3つ並び・4つ並びに .is-flow を足す）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .poster-cols.is-flow .poster-col { position: relative; }
+    .poster-cols.is-flow .poster-col:not(:last-child)::after {
+      content: '→'; position: absolute; right: -13px; top: 16px;
+      font-family: 'Inter', sans-serif; font-weight: 900; font-size: var(--fs-subtitle);
+      background: var(--paper); line-height: 1; padding: 2px 2px;
+    }
+    .slide-ink .poster-cols.is-flow .poster-col:not(:last-child)::after { background: var(--duo); }
+    .big-num { font-family: 'Inter', sans-serif; font-weight: 900; font-size: var(--fs-poster-mid); letter-spacing: -0.06em; line-height: 0.85; margin: 6px 0 8px; white-space: nowrap; }
+    .big-num.is-small { font-size: var(--fs-poster-jp); }
+    .big-num small { font-family: 'Noto Sans JP', sans-serif; font-size: 0.32em; letter-spacing: 0; margin-left: 4px; }
+
+    /* ============================================================
+       PATTERN B-20: 段ごとのつながり（4段の流れ図。段の中に枠を縦に積む）
+       出典: 広報の現状整理の資料（2026-12）
+       ============================================================ */
+    .flow-map { display: grid; grid-template-columns: 1fr 26px 1fr 26px 1.1fr 26px 1fr; grid-template-rows: auto auto auto auto auto; row-gap: 7px; align-items: stretch; margin-top: 18px; border-top: 3px solid currentColor; padding-top: 14px; }
+    .flow-arrow { display: flex; align-items: center; justify-content: center; font-family: 'Inter', sans-serif; font-size: var(--fs-poster-col); font-weight: 900; grid-row: 3 / 6; }
+    .flow-col { grid-row: 1 / 6; display: grid; grid-template-rows: subgrid; }
+    .flow-card.is-span { grid-row: span 2; }
+    .flow-card .flow-next { display: block; font-style: normal; font-size: var(--fs-caption); font-weight: 900; margin-top: 3px; }
+    .flow-col .flow-head { display: flex; align-items: baseline; gap: 8px; }
+    .flow-col .flow-no { font-family: 'Inter', sans-serif; font-size: var(--fs-card-title); font-weight: 900; }
+    .flow-col .flow-name { font-size: var(--fs-card-title); font-weight: 900; }
+    .flow-col .flow-goal { font-size: var(--fs-label); font-weight: 900; letter-spacing: 0.08em; }
+    .flow-card { border: 1px solid rgba(var(--duo-rgb), 0.6); padding: 8px 12px 9px; }
+    .flow-card b { display: block; font-size: var(--fs-body); font-weight: 900; }
+    .flow-card span { display: block; font-size: var(--fs-caption); font-weight: 600; line-height: 1.55; margin-top: 2px; }
+    .flow-col.is-key .flow-card { border: 3px solid currentColor; padding: 6px 10px 7px; }
+    .flow-col.is-key .flow-card.is-tbd { border-style: dashed; border-width: 2px; }
+
+    /* ============================================================
+       PATTERN B-21: 置き場のハブ図（左から入れて、真ん中に溜め、右で使う）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .kb-b { display: grid; grid-template-columns: 1fr 44px 0.8fr 44px 1fr; margin-top: 14px; }
+    .kb-b .kb-arrow { display: flex; align-items: center; justify-content: center; font-family: 'Inter', sans-serif; font-weight: 900; font-size: var(--fs-title-slide); }
+    .kb-side { border-top: 3px solid currentColor; padding-top: 6px; }
+    .kb-side ul { list-style: none; }
+    .kb-side li { padding: 6px 0; border-bottom: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .kb-side li strong { display: block; font-size: var(--fs-subtitle); font-weight: 900; line-height: 1.4; }
+    .kb-side li span { display: block; font-size: var(--fs-caption); font-weight: 600; line-height: 1.5; }
+    .kb-core { border-top: 3px solid currentColor; border-bottom: 3px solid currentColor; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 14px 6px; }
+    .kb-core .core-title { font-size: var(--fs-title-slide); font-weight: 900; letter-spacing: -0.03em; line-height: 1.3; }
+    .kb-core .core-tools { margin-top: 8px; font-size: var(--fs-caption); font-weight: 600; }
+    .kb-core .core-ai { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(var(--duo-rgb), 0.45); font-size: var(--fs-body); font-weight: 900; }
+    .kb-loop { margin-top: 12px; font-size: var(--fs-body); font-weight: 700; line-height: 1.6; }
+    .kb-loop b { font-family: 'Noto Sans JP', sans-serif; font-size: var(--fs-card-title); font-weight: 900; margin-right: 8px; }
+
+    /* ============================================================
+       PATTERN B-22: 期間×層のマトリクス（行が層、列が期間）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .lane-b { margin-top: 16px; border-top: 3px solid currentColor; }
+    .lane-row { display: grid; grid-template-columns: 130px repeat(3, 1fr); border-bottom: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .lane-row > div { padding: 11px 12px; font-size: var(--fs-subtitle); font-weight: 700; line-height: 1.45; }
+    .lane-row > div + div { border-left: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .lane-row .lane-label { padding-left: 0; font-size: var(--fs-card-title); font-weight: 900; }
+    .lane-row .lane-label span { display: block; font-size: var(--fs-caption); font-weight: 700; }
+    .lane-row.is-head > div { padding-top: 7px; padding-bottom: 7px; font-family: 'Inter', 'Noto Sans JP', sans-serif; font-size: var(--fs-caption); font-weight: 900; letter-spacing: 0.08em; }
+    .lane-row .is-key { background: var(--duo); color: var(--paper); font-weight: 900; }
+    .lane-row .is-span { grid-column: span 3; }
+    .lane-hint { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: var(--fs-caption); font-weight: 600; line-height: 1.6; }
+    .lane-key { flex-shrink: 0; display: inline-block; width: 22px; height: 12px; background: var(--duo); }
+
+    /* ============================================================
+       PATTERN B-24: 数字を矢印でつなぐ（100 → 50 → 25。数字が小さくなるほど字も小さく）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .funnel-b { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: start; margin-top: 22px; border-top: 3px solid currentColor; padding-top: 20px; }
+    .funnel-b .f-num { font-family: 'Inter', sans-serif; font-weight: 900; letter-spacing: -0.075em; line-height: 0.82; white-space: nowrap; margin-left: -0.04em; display: flex; align-items: flex-end; height: 150px; }
+    .funnel-b .f1 .f-num { font-size: var(--fs-poster); }
+    .funnel-b .f2 .f-num { font-size: var(--fs-poster-mid); }
+    .funnel-b .f3 .f-num { font-size: var(--fs-poster-jp); }
+    .funnel-b .f-num small { font-family: 'Noto Sans JP', sans-serif; font-size: 28px; letter-spacing: 0; margin-left: 8px; line-height: 1.3; }
+    .funnel-b .f-arrow { font-family: 'Inter', sans-serif; font-weight: 900; font-size: 40px; line-height: 1; padding: 96px 22px 0; }
+    .funnel-b p { margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(var(--paper-rgb), 0.45); font-size: var(--fs-body); font-weight: 700; line-height: 1.6; }
+
+    /* ============================================================
+       PATTERN B-25: 料金のプラン（2つ並びに金額を大きく）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .poster-col .slide-source { margin: 12px 0 0; font-size: var(--fs-caption); opacity: 1; line-height: 1.6; }
+
+    /* ============================================================
+       PATTERN B-26: 2軸の2×2（軸は線と言葉、マスは罫だけ）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .matrix-b { display: grid; grid-template-columns: 28px 1fr; grid-template-rows: auto auto; gap: 8px 16px; margin-top: 14px; }
+    .mx-y { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: var(--fs-caption); font-weight: 900; }
+    .mx-y .ln { flex: 1; border-left: 1px solid currentColor; }
+    .mx-y .nm { writing-mode: vertical-rl; letter-spacing: 0.12em; }
+    .mx-grid { display: grid; grid-template-columns: 1fr 1fr; border-top: 3px solid currentColor; border-bottom: 3px solid currentColor; }
+    .mx-grid > div { padding: 14px 24px 14px 0; }
+    .mx-grid > div:nth-child(even) { padding-left: 24px; border-left: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .mx-grid > div:nth-child(-n+2) { border-bottom: 1px solid rgba(var(--duo-rgb), 0.45); }
+    .mx-grid h3 { font-size: var(--fs-poster-col); font-weight: 900; line-height: 1.3; }
+    .mx-grid .names { margin-top: 6px; font-size: var(--fs-subtitle); font-weight: 900; line-height: 1.5; }
+    .mx-grid p { margin-top: 4px; font-size: var(--fs-body); font-weight: 600; line-height: 1.65; }
+    .mx-x { grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: var(--fs-caption); font-weight: 900; }
+    .mx-x .ln { flex: 1; border-top: 1px solid currentColor; }
+
+    /* ============================================================
+       PATTERN B-28: 担当者・会社概要（写真＋2列）
+       出典: ディレクターチーム育成のサービス資料（2026-11）
+       ============================================================ */
+    .p-photo.p-dense .slide-body { gap: 40px; padding: 16px 64px 12px 0; }
+    .p-photo.p-dense .halftone { width: 380px; }
+    .profile-cols { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; margin-top: 14px; border-top: 3px solid currentColor; padding-top: 12px; }
+    .profile-cols p { font-size: var(--fs-caption); font-weight: 600; line-height: 1.7; }
+    .company-dl { display: grid; grid-template-columns: 64px 1fr; gap: 4px 10px; font-size: var(--fs-caption); line-height: 1.5; }
+    .company-dl dt { font-weight: 900; }
+    .company-dl dd { font-weight: 600; }
+    .profile-cols .profile-en { font-size: var(--fs-poster-jp); font-weight: 900; line-height: 0.9; margin: 4px 0 10px; }
+
+    /* 表紙の注記は右上に置く（写真と和文の見出しに重ねない） */
+    .p-cover .pattern-note { position: absolute; right: 64px; top: 104px; width: 460px; margin: 0; }
+
+    /* 表紙の和文の見出しは、制作用ピッカー（bottom 92px）に重ならないよう上げる */
+    .p-cover .cover-jp { bottom: 96px; }
+    /* 写真＋文のページは左の余白が0なので、注記だけ左右に余白を足す */
+    .p-photo .pattern-note { margin-left: 64px; margin-right: 64px; }
+
+    /* Animation（template.html と同じ） */
+    .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.6s ease, transform 0.6s ease; }
+    .reveal.revealed { opacity: 1; transform: none; }
+    .step { opacity: 0; transition: opacity 0.4s ease; }
+    .step.is-shown { opacity: 1; }
+
+    /* Navigation UI */
+    #nav-controls {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      background: rgba(11, 11, 11, 0.95);
+      border: 1px solid rgba(var(--accent-rgb), 0.2);
+      padding: 8px 16px;
+      border-radius: 999px;
+      z-index: 1000;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      backdrop-filter: blur(8px);
+      gap: 12px;
+      transition: opacity 0.3s;
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      color: #ffffff;
+      opacity: 0.7;
+      transition: var(--transition-smooth);
+    }
+
+    .nav-btn:hover:not(:disabled) {
+      opacity: 1;
+      background: var(--accent);
+      color: var(--on-accent);
+      transform: scale(1.05);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.2;
+      cursor: not-allowed;
+    }
+
+    .nav-btn svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+
+    .toc-select-wrapper select {
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: var(--fs-caption);
+      font-weight: 700;
+      padding-right: 20px;
+      cursor: pointer;
+      outline: none;
+      max-width: 280px;
+    }
+
+    .toc-select-wrapper select option {
+      background: var(--primary-dark);
+      color: #ffffff;
+    }
+
+    #page-indicator {
+      color: rgba(255, 255, 255, 0.6);
+      font-family: 'Inter', sans-serif;
+      font-size: var(--fs-caption);
+      font-weight: 700;
+      min-width: 45px;
+      text-align: center;
+    }
+
+    #progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.1);
+      border-bottom-left-radius: 999px;
+      border-bottom-right-radius: 999px;
+      overflow: hidden;
+    }
+
+    #progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-on-dark);
+      transition: width 0.3s ease;
+    }
+
+    /* ------------------------------------------------------------------
+       制作用: アクセントカラー・ピッカー（表紙のみ表示）
+       表紙で色を試して決めるためのUI。印刷・PDF書き出しでは自動的に消える。
+       納品前に、このCSSブロックと表紙HTMLの .accent-picker ブロックを削除する。
+       ------------------------------------------------------------------ */
+    .accent-picker {
+      position: absolute;
+      right: 80px;   /* スライドの左右パディングに合わせる */
+      bottom: 92px;  /* フッターに重ならない高さ */
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(6px);
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      opacity: 0.4;
+      transition: opacity 0.3s;
+    }
+
+    .accent-picker:hover,
+    .accent-picker:focus-within {
+      opacity: 1;
+    }
+
+    .accent-picker input[type="color"] {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: none;
+      border-radius: 50%;
+      background: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .accent-picker input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+
+    .accent-picker input[type="color"]::-webkit-color-swatch {
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 50%;
+    }
+
+    .accent-picker input[type="text"] {
+      width: 58px;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      font-size: var(--fs-label);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .accent-picker input[type="text"].is-invalid { color: #ff8a8a; }
+
+    /* カウントアップ: .countup の数字を、スライドを開いたとき（.step の中なら出したとき）に0から数え上げる。最後の数字はHTMLにそのまま書く */
+    .countup {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* スポットライト: .spot を付けた要素を→キーで1つずつ明るくし、ほかを薄くする */
+    .spot {
+      cursor: pointer;
+      transition: opacity 0.4s ease, filter 0.4s ease, transform 0.6s ease;
+    }
+
+    .slide.has-spot .spot:not(.is-spot) {
+      opacity: 0.25;
+      filter: grayscale(0.6);
+    }
+
+    @media print {
+      .slide.has-spot .spot:not(.is-spot) {
+        opacity: 1 !important;
+        filter: none !important;
+      }
+    }
+
+    @media print {
+      .accent-picker { display: none !important; }
+    }
+
+    @media print {
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      html,
+      body {
+        width: 1280px !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+
+      #presentation-viewport,
+      #presentation-wrapper {
+        display: block !important;
+        width: 1280px !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        transform: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+      }
+
+      .slide {
+        position: relative !important;
+        inset: auto !important;
+        width: 1280px !important;
+        height: 720px !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
+        transform: none !important;
+        transition: none !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+
+      .slide:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+
+      /* 深掘りの詳細はPDFに出ない。PDFで渡す資料なら、詳細は別スライドに書く */
+      .drill-panel,
+      [data-drill]::after {
+        display: none !important;
+      }
+
+      [data-drill] {
+        opacity: 1 !important;
+        box-shadow: none !important;
+      }
+
+      .reveal,
+      .step {
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+        transition: none !important;
+      }
+
+      #nav-controls {
+        display: none !important;
+      }
+    }
+
+  </style>
+</head>
+
+<body>
+  <!-- ロゴの色を塗り替えるフィルター（.logo-box img が使う） -->
+  <svg class="logo-filters" aria-hidden="true" focusable="false">
+    <filter id="logo-duo" color-interpolation-filters="sRGB"><feFlood/><feComposite in2="SourceAlpha" operator="in"/></filter>
+    <filter id="logo-paper" color-interpolation-filters="sRGB"><feFlood/><feComposite in2="SourceAlpha" operator="in"/></filter>
+  </svg>
+
+  <div id="presentation-viewport">
+    <div id="presentation-wrapper">
+
+            <!-- ==================== SLIDE 1 (PATTERN B-01: 表紙) ====================
+           このカタログ自体の表紙。紙の色を変えると全ページの見え方を確かめられる。
+           ========================================================================= -->
+      <section class="slide slide-paper p-cover active" id="slide-1" data-accent="#d7ff00">
+        <!-- ▼制作用: 紙の色のピッカー。納品前にこのブロックごと削除する -->
+        <div class="accent-picker">
+          <input type="color" value="#d7ff00" aria-label="紙の色を選ぶ">
+          <input type="text" value="#d7ff00" maxlength="7" spellcheck="false" aria-label="カラーコード">
+        </div>
+        <!-- ▲制作用ここまで -->
+        <div class="halftone is-faded"><img src="./cover-photo.jpg" alt=""></div>
+        <div class="poster-head">
+          <span class="logo-box"><img src="./logo.svg" alt="ロゴ"></span>
+        </div>
+        <div class="slide-body">
+          <h1 class="poster-display reveal">Pattern<br>B Catalog</h1>
+          <div class="cover-jp reveal">
+            <p class="poster-title">パターンBの型の見本集</p>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>このカタログ:</strong> パターンB（<code>template_B.html</code>）で使う型を1枚ずつ並べた。使う型のHTMLと、<code>PATTERN B-xx</code> のCSSブロックを案件の index.html にコピーする。右上が型の番号。<strong>表紙（B-01）の使いどころ:</strong> 資料の1枚目。英字は1行10字まで、和文は右下に1行。<strong>作り方:</strong> 紙の色は section の <code>data-accent</code> に明るい色を1つ書く。写真は <code>.halftone</code> の img を差し替える。<strong>注意:</strong> ロゴは表紙だけに置く。</div>
+        <div class="poster-foot">
+          <span></span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ############### 骨格（区切り・言葉を見せる） ############### -->
+
+      <!-- ==================== SLIDE 2 (PATTERN B-02: 中表紙) ==================== -->
+      <section class="slide slide-ink p-section section-divider" id="slide-2">
+        <div class="poster-head">
+          <span class="poster-name">Chapter 01</span>
+          <span class="poster-tag">PATTERN B-02</span>
+        </div>
+        <div class="slide-body">
+          <span class="section-no" aria-hidden="true">01</span>
+          <p class="poster-display reveal">Why<br>Now</p>
+          <h2 class="poster-title reveal">いま見直す理由</h2>
+          <p class="poster-sub reveal">依頼から公開までの日数が、この2年で2倍になりました。</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 章の切り替え。紙の面とインクの面を切り替えて、話の切れ目を見せる。<strong>作り方:</strong> 背景の薄い数字（<code>.section-no</code>）と英字の見出しを同じ章番号にそろえる。<strong>注意:</strong> 英字は1行10字まで、2行まで。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">02 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 3 (PATTERN B-03: 目指す状態) ==================== -->
+      <section class="slide slide-ink p-goal section-divider" id="slide-3">
+        <div class="poster-head">
+          <span class="poster-name">Goal</span>
+          <span class="poster-tag">PATTERN B-03</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-display is-mid reveal">To Be</p>
+          <div class="poster-title"><h2 class="slide-title">目指す状態</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">個人のベースアップとチームのベースアップを同時に進める。</p></div>
+          <div class="poster-cols is-2">
+            <div class="poster-col reveal">
+              <p class="poster-label">Goal 01</p>
+              <h3>個人のベースアップ</h3>
+              <p>型で仕事の基本をそろえ、その上で一人ひとりの個性を磨く。</p>
+            </div>
+            <div class="poster-col reveal">
+              <p class="poster-label">Goal 02</p>
+              <h3>チームのベースアップ</h3>
+              <p>チームで合意した型を全員で使い、使った結果を型に戻す。</p>
+            </div>
+          </div>
+          <p class="poster-band reveal"><strong>2つがそろうと</strong>担当者が辞めても代わりが育ち、新しく入った人も早く立ち上がる。</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> いまの状態（As Is）のあとに、目指す状態（To Be）を1枚で言い切るページ。中表紙を兼ねる。<strong>作り方:</strong> 中表紙（B-02）の形に2つ並び（<code>.poster-cols.is-2</code>）と帯（<code>.poster-band</code>）を足す。<strong>注意:</strong> 英字の見出しは2語まで。列は2つまでにし、3つ以上なら次のページに回す。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">03 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 4 (PATTERN B-04: ステートメント) ==================== -->
+      <section class="slide slide-paper p-statement" id="slide-4">
+        <div class="poster-head">
+          <span class="poster-name">Statement</span>
+          <span class="poster-tag">PATTERN B-04</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-label reveal">提案の中心</p>
+          <h2 class="poster-jp statement-text reveal">決める人を、<br>1人に決める。</h2>
+          <p class="poster-sub reveal">サイト改修の判断を、部署ごとの合議から担当者1人の決裁に変えます。確認の往復を減らし、公開までの日数を短くします。</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 覚えてほしい言葉（コンセプト・合言葉）を1枚で見せる。<strong>作り方:</strong> 言葉は <code>.poster-jp.statement-text</code>、補足は <code>.poster-sub</code> に1〜2文。タイトル枠は持たない。<strong>注意:</strong> 1行12字まで、2行まで。1枚に言葉は1つ。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">04 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 5 (PATTERN B-05: 言葉＋循環) ==================== -->
+      <section class="slide slide-paper p-teach" id="slide-5">
+        <div class="poster-head">
+          <span class="poster-name">Teach</span>
+          <span class="poster-tag">PATTERN B-05</span>
+        </div>
+        <div class="slide-body">
+          <div class="teach-top">
+            <div class="reveal">
+              <div class="poster-jp"><h2 class="statement-text slide-title">教えて学ぶ</h2></div>
+              <div class="poster-sub"><p class="slide-subtitle">人に教えることが一番の学びになる。教えた内容を型に戻す。</p></div>
+            </div>
+            <div class="teach-text reveal">
+              <p class="poster-label">続ける仕組み</p>
+              <h3>教えるたびに型の中身が増える</h3>
+              <p>人に教えると、自分のやり方を言葉にする必要がある。言葉にしたものを型に戻すと、チーム全員が使える。</p>
+              <p class="poster-band"><strong>前提</strong>社内勉強会を定期的に開く。</p>
+            </div>
+          </div>
+          <div class="cycle-b reveal">
+            <div class="poster-cols is-4 is-flow">
+              <div class="poster-col"><p class="poster-label">01</p><h3>教える</h3><p>得意なメンバーが社内勉強会で教える</p></div>
+              <div class="poster-col"><p class="poster-label">02</p><h3>型に戻す</h3><p>教えた内容と出た質問を型に書き足す</p></div>
+              <div class="poster-col"><p class="poster-label">03</p><h3>型を使う</h3><p>増えた型を全員が案件で使う</p></div>
+              <div class="poster-col"><p class="poster-label">04</p><h3>次の人が教える</h3><p>身につけた人が次に教える側に回る</p></div>
+            </div>
+            <div class="cycle-back"><strong>型</strong><span aria-hidden="true">↻</span></div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 言葉を見せたうえで、それが続く仕組み（最後に最初へ戻る流れ）まで1枚で伝える。<strong>作り方:</strong> 上は左に言葉、右に説明。下は矢印でつなぐ4つ並び（B-19）の右に、戻り先（<code>.cycle-back</code>）を置く。<strong>注意:</strong> 戻り先の言葉は1〜2字にする。上の言葉は1行6字まで。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">05 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ############### 並べる（項目を横に並べる） ############### -->
+
+      <!-- ==================== SLIDE 6 (PATTERN B-06: 3つ並び) ==================== -->
+      <section class="slide slide-paper p-cols" id="slide-6">
+        <div class="poster-head">
+          <span class="poster-name">3 Steps</span>
+          <span class="poster-tag">PATTERN B-06</span>
+        </div>
+        <div class="slide-body">
+          <div class="poster-title poster-head-title"><h2 class="slide-title">3段階で進める</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">各段階の終わりに、御社の担当者と内容を確認してから次へ進みます。</p></div>
+          <div class="poster-cols">
+            <div class="poster-col reveal">
+              <div class="num">01</div>
+              <h3>今の進め方を調べる</h3>
+              <p>担当者5名に話を聞き、依頼から公開までの手順と日数を一覧にします。</p>
+            </div>
+            <div class="poster-col reveal">
+              <div class="num">02</div>
+              <h3>新しい手順を決める</h3>
+              <p>誰が何を決めるかを表にまとめ、御社の承認を取ります。</p>
+            </div>
+            <div class="poster-col reveal">
+              <div class="num">03</div>
+              <h3>1案件で試す</h3>
+              <p>次のLP制作で新しい手順を使い、日数を前と比べます。</p>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 段階・役割分担（自社・御社・本人など）・選択肢を3つ並べる。<strong>作り方:</strong> 大きな番号は <code>.num</code>。列の数は <code>.poster-cols</code> に <code>is-2</code>・<code>is-4</code>・<code>is-5</code> を足して変える。番号の代わりに小さい英字のラベル（<code>.poster-label</code>）を置く形は B-07。<strong>注意:</strong> 本文は2行まで。列の間は細い罫だけで区切り、箱で囲まない。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">06 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 7 (PATTERN B-07: ラベルつきの列＋やること) ==================== -->
+      <section class="slide slide-paper" id="slide-7">
+        <div class="poster-head">
+          <span class="poster-name">Issue</span>
+          <span class="poster-tag">PATTERN B-07</span>
+        </div>
+        <div class="slide-body">
+          <div class="poster-title poster-head-title"><h2 class="slide-title">いまと目指す状態の差</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">いまの状態と目指す状態を比べると、3つのイシューが出てくる。</p></div>
+          <div class="poster-cols is-3">
+            <div class="poster-col reveal">
+              <p class="poster-label">Issue 01　個人</p>
+              <h3>個人の次の目標がない</h3>
+              <p>何を伸ばせば次の役割に進めるかが、本人にも会社にも見えていない。</p>
+              <p class="col-tag"><b>やること</b>2つの軸で現在地を確かめ、目標と行動を決める</p>
+            </div>
+            <div class="poster-col reveal">
+              <p class="poster-label">Issue 02　チーム</p>
+              <h3>やり方が人ごとに違う</h3>
+              <p>進め方が担当者の頭の中にあり、会社にもチームにも残っていない。</p>
+              <p class="col-tag"><b>やること</b>チームで合意した型をつくり、社内に残す</p>
+            </div>
+            <div class="poster-col reveal">
+              <p class="poster-label">Issue 03　チーム</p>
+              <h3>教え合う場がない</h3>
+              <p>覚えたことが本人の中で止まり、型にもチームにも戻らない。</p>
+              <p class="col-tag"><b>やること</b>教える場を定期的に開き、教えた内容を型に戻す</p>
+            </div>
+          </div>
+          <p class="poster-band reveal"><strong>進め方</strong>個人のイシューは1on1で、チームのイシューは型づくりと教える場で進める。</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> いまと目指す状態の差（イシュー）と、それぞれの打ち手を1枚で並べる。対象と困りごとの一覧にも使う。<strong>作り方:</strong> 列の頭に <code>.poster-label</code>、最後に <code>.col-tag</code>（やること）。全体のまとめは下の帯（<code>.poster-band</code>）に1行。<strong>注意:</strong> 帯は1行に収める。列の中に箱や色の面を足さない。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">07 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 8 (PATTERN B-08: 4つ並び) ==================== -->
+      <section class="slide slide-paper p-cols" id="slide-8">
+        <div class="poster-head">
+          <span class="poster-name">4 Roles</span>
+          <span class="poster-tag">PATTERN B-08</span>
+        </div>
+        <div class="slide-body">
+          <div class="poster-title poster-head-title"><h2 class="slide-title">改修に関わる4つの役割</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">依頼する人と決める人を分けると、確認の往復が減る。</p></div>
+          <div class="poster-cols is-4">
+            <div class="poster-col reveal">
+              <div class="num">01</div>
+              <h3>依頼する人</h3>
+              <p>直したい箇所と理由を、依頼票に書いて出す。</p>
+            </div>
+            <div class="poster-col reveal">
+              <div class="num">02</div>
+              <h3>決める人</h3>
+              <p>依頼を受けるかと優先順位を、週1回まとめて決める。</p>
+            </div>
+            <div class="poster-col reveal">
+              <div class="num">03</div>
+              <h3>作る人</h3>
+              <p>決まった依頼を、制作会社と社内の担当で作る。</p>
+            </div>
+            <div class="poster-col reveal">
+              <div class="num">04</div>
+              <h3>確かめる人</h3>
+              <p>公開前に、依頼票の内容と合っているかを見る。</p>
+            </div>
+          </div>
+          <p class="rows-note">※ 1人が2つの役割を持ってもよい。ただし「依頼する人」と「決める人」は分ける</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 役割・媒体・価値観など、4つで1組のものを並べる。<strong>作り方:</strong> B-06 の <code>.poster-cols</code> に <code>.is-4</code> を足す。5つなら <code>.is-5</code>。補足は下の <code>.rows-note</code> に1行。<strong>注意:</strong> 4つ以上では見出しを10字以内にする。本文が3行を超えるなら一覧（B-11）にする。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">08 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 9 (PATTERN B-09: よい行動とよくない行動の対) ==================== -->
+      <section class="slide slide-paper p-cols" id="slide-9">
+        <div class="poster-head">
+          <span class="poster-name">Values</span>
+          <span class="poster-tag">PATTERN B-09</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-label kind-label">事実｜チームの行動指針から</p>
+          <div class="poster-title poster-head-title"><h2 class="slide-title">チームの4つの価値観</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">価値観ごとに、よい行動とよくない行動を対で書いている。</p></div>
+          <div class="poster-cols is-4 gb-cols">
+            <div class="poster-col reveal">
+              <h3><span class="gb-en">SHIP EARLY</span>早く出す</h3>
+              <ul class="gb-list">
+                <li><span class="gb-good">6割の段階で見せる</span><span class="gb-bad">仕上げてから見せる</span></li>
+                <li><span class="gb-good">期限を先に決める</span><span class="gb-bad">終わったら期限を決める</span></li>
+                <li><span class="gb-good">小さく試す</span><span class="gb-bad">全部そろうまで待つ</span></li>
+              </ul>
+            </div>
+            <div class="poster-col reveal">
+              <h3><span class="gb-en">WRITE IT DOWN</span>言葉にする</h3>
+              <ul class="gb-list">
+                <li><span class="gb-good">決めたことを書き残す</span><span class="gb-bad">口頭で済ませる</span></li>
+                <li><span class="gb-good">理由も一緒に書く</span><span class="gb-bad">結論だけを書く</span></li>
+                <li><span class="gb-good">誰でも読める場所に置く</span><span class="gb-bad">自分のメモに置く</span></li>
+              </ul>
+            </div>
+            <div class="poster-col reveal">
+              <h3><span class="gb-en">TRUST</span>任せる</h3>
+              <ul class="gb-list">
+                <li><span class="gb-good">結果で確かめる</span><span class="gb-bad">途中を細かく確かめる</span></li>
+                <li><span class="gb-good">判断の範囲を渡す</span><span class="gb-bad">作業だけを渡す</span></li>
+                <li><span class="gb-good">困ったら聞いてもらう</span><span class="gb-bad">先回りして直す</span></li>
+              </ul>
+            </div>
+            <div class="poster-col reveal">
+              <h3><span class="gb-en">LOOK BACK</span>振り返る</h3>
+              <ul class="gb-list">
+                <li><span class="gb-good">終わったら15分話す</span><span class="gb-bad">次の案件に移る</span></li>
+                <li><span class="gb-good">うまくいった理由も話す</span><span class="gb-bad">失敗だけを話す</span></li>
+                <li><span class="gb-good">次にやることを1つ決める</span><span class="gb-bad">反省で終わる</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 行動指針・評価の基準など、よい例とよくない例を対で見せる。<strong>作り方:</strong> 4つ並び（B-08）に <code>.gb-cols</code> を足し、列の中を <code>.gb-list</code> にする。GOOD・BAD の文字は CSS が付ける。<strong>注意:</strong> 1列6組まで。BAD は薄くするだけで、色は増やさない。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">09 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 10 (PATTERN B-10: 2つの軸と大きな和文) ==================== -->
+      <section class="slide slide-paper" id="slide-10">
+        <div class="poster-head">
+          <span class="poster-name">Individual</span>
+          <span class="poster-tag">PATTERN B-10</span>
+        </div>
+        <div class="slide-body">
+          <div class="poster-title poster-head-title"><h2 class="slide-title">個人を伸ばす2つの軸</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">型（再現できる力）と個性（その人にしかない力）の両方を伸ばす。</p></div>
+          <div class="poster-cols is-2 is-plus">
+            <div class="poster-col reveal">
+              <p class="poster-label">Axis 01　基本をそろえる</p>
+              <div class="axis-key"><strong>型</strong><span>誰が担当しても同じ品質で進める力</span></div>
+              <h3>チームでそろえた型を身につける</h3>
+              <p>基本がそろうと誰が担当しても同じ品質で進む。</p>
+              <ul class="col-list"><li>案件の進め方と確認の手順</li><li>社内の言葉とディレクションの用語</li><li>提案と要件整理のテンプレート</li></ul>
+            </div>
+            <div class="poster-col reveal">
+              <p class="poster-label">Axis 02　上に磨く</p>
+              <div class="axis-key"><strong>個性</strong><span>その人にしかない力</span></div>
+              <h3>クライアントとの相性や人柄など型にできない力</h3>
+              <p>1on1で強みを言葉にして磨く。</p>
+              <ul class="col-list"><li>クライアントとの相性</li><li>得意な領域と強み</li><li>話し方と関係のつくり方</li></ul>
+            </div>
+          </div>
+          <p class="poster-band reveal"><strong>順番</strong>先に型で基本をそろえ、その上で個性を磨く。</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 足し合わせて1つになる2つの要素（AとBの両方が要る）を見せる。<strong>作り方:</strong> <code>.poster-cols.is-2.is-plus</code> で列の間に「＋」が出る。和文の大見出しは <code>.axis-key strong</code>。<strong>注意:</strong> 大見出しは3字まで。どちらかを選ぶ話なら＋を付けず、比べる一覧（B-11）にする。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">10 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ############### 一覧（行で並べる） ############### -->
+
+      <!-- ==================== SLIDE 11 (PATTERN B-11: 一覧) ==================== -->
+      <section class="slide slide-paper p-rows" id="slide-11">
+        <div class="poster-head">
+          <span class="poster-name">Decisions</span>
+          <span class="poster-tag">PATTERN B-11</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-label kind-label">事実｜打ち合わせの議事録から</p>
+          <div class="poster-title poster-head-title"><h2 class="slide-title">打ち合わせで決めたこと</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">依頼の窓口と公開の判断は、どちらも担当者1人にまとめると決めた。</p></div>
+          <ol class="poster-rows is-tight">
+            <li class="rows-head"><span class="row-time">種類</span><span class="row-what">決めたこと</span><span class="row-who">決めた日</span></li>
+            <li class="reveal"><span class="row-time">窓口</span><span class="row-what">改修の依頼は依頼票で受け、担当者1人が受け付ける</span><span class="row-who">11/10</span></li>
+            <li class="reveal"><span class="row-time">判断</span><span class="row-what">公開してよいかは担当者が決め、部長には事後に伝える</span><span class="row-who">11/10</span></li>
+            <li class="reveal"><span class="row-time">頻度</span><span class="row-what">依頼の優先順位は毎週月曜にまとめて決める</span><span class="row-who">11/17</span></li>
+            <li class="reveal"><span class="row-time">記録</span><span class="row-what">決めたことは共有のドライブの一覧に書く</span><span class="row-who">11/17</span></li>
+            <li class="reveal"><span class="row-time">出さない</span><span class="row-what">社外に出していない数字は資料に載せない</span><span class="row-who">11/24</span></li>
+            <li class="reveal"><span class="row-time">試す</span><span class="row-what">次のLP制作で新しい手順を試す</span><span class="row-who">12/01</span></li>
+          </ol>
+          <p class="rows-note">※ 議事録は11/10〜12/01の4回分。決まっていないことは空欄の一覧（B-14）にまとめる</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 決めたこと・材料・当日の流れなど、同じ形の項目を行で並べる。<strong>作り方:</strong> <code>ol.poster-rows</code> の1行目に <code>.rows-head</code>。列は「短い見出し・中身・右寄せの補足」。行が多いときは <code>.is-tight</code>、1列目が長いときは <code>.is-src</code>。<strong>注意:</strong> 10行まで。中身は1行に収める。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">11 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 12 (PATTERN B-12: 文の多い一覧) ==================== -->
+      <section class="slide slide-paper p-rows" id="slide-12">
+        <div class="poster-head">
+          <span class="poster-name">Media</span>
+          <span class="poster-tag">PATTERN B-12</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-label kind-label">事実と読み｜各サービスの公開ページから</p>
+          <div class="poster-title poster-head-title"><h2 class="slide-title">媒体の棚卸し</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">採用の募集のほかは、ほとんどの媒体の更新が止まっている。</p></div>
+          <ol class="poster-rows is-wide is-inv">
+            <li class="rows-head"><span class="row-time">媒体</span><span class="row-what">いまの状態</span><span class="row-who">中身と反応</span></li>
+            <li class="reveal"><span class="row-time"><a href="https://example.com/" target="_blank" rel="noopener noreferrer">X</a></span><span class="row-what">2026-04で止まっている。フォロワー1,200</span><span class="row-who">実績の投稿は数万表示。採用の投稿は数千表示</span></li>
+            <li class="reveal"><span class="row-time">note</span><span class="row-what">2026-03で止まっている。記事50本</span><span class="row-who">社員インタビューと告知が中心</span></li>
+            <li class="reveal"><span class="row-time">採用サイト</span><span class="row-what">記事は止まっている。募集は12月に2本出した</span><span class="row-who">記事はnoteの転載が中心</span></li>
+            <li class="reveal"><span class="row-time">Instagram</span><span class="row-what">投稿300件・フォロワー2,600</span><span class="row-who">キャラクターとイベントの投稿</span></li>
+            <li class="reveal"><span class="row-time">Facebook</span><span class="row-what">2024-06で止まっている</span><span class="row-who">更新の告知</span></li>
+            <li class="reveal"><span class="row-time">YouTube</span><span class="row-what">動画12本。最後は2年前</span><span class="row-who">CMや出展の動画</span></li>
+            <li class="reveal"><span class="row-time">公式サイトの実績</span><span class="row-what">掲載が止まっている</span><span class="row-who">リリースした案件を載せる流れがない</span></li>
+            <li class="reveal"><span class="row-time">プレスリリース</span><span class="row-what">使っていない</span><span class="row-who">配信の実績は見つからなかった</span></li>
+          </ol>
+          <p class="rows-note">※ 2026-11に各サービスで確認。表示は投稿ごとの表示回数</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 2列目と3列目の両方が文になる一覧（媒体の棚卸し・ページの構成案など）。<strong>作り方:</strong> B-11 の <code>.poster-rows</code> に <code>.is-wide</code>（列を広げて本文の大きさにする）と <code>.is-inv</code>（行を詰める）を足す。媒体名にリンクを付けるときは <code>target="_blank"</code>。<strong>注意:</strong> 12行まで。確認した日を注記に書く。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">12 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 13 (PATTERN B-13: 小さいパネルの敷き詰め) ==================== -->
+      <section class="slide slide-paper p-rows" id="slide-13">
+        <div class="poster-head">
+          <span class="poster-name">Topics</span>
+          <span class="poster-tag">PATTERN B-13</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-label kind-label">案｜打ち合わせで出たネタから</p>
+          <div class="poster-title poster-head-title"><h2 class="slide-title">すぐに出せる記事のネタ</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">一般論に、社内で使っている言葉や進め方を添えて出す。</p></div>
+          <div class="panel-grid neta-grid">
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">01</span><span class="panel-badge">X・note</span></div>
+              <p class="panel-title">プランナーとディレクターの違い</p>
+              <p class="panel-desc">一般論に、社内での分け方を添える</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">02</span><span class="panel-badge">note</span></div>
+              <p class="panel-title">技術から体験の設計へ</p>
+              <p class="panel-desc">業界の変化と、現場で求めるスキル</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">03</span><span class="panel-badge">note・X</span></div>
+              <p class="panel-title">業界の用語</p>
+              <p class="panel-desc">一般の意味と、社内での使い方を1語ずつ</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">04</span><span class="panel-badge">note</span></div>
+              <p class="panel-title">監修の一般的な流れ</p>
+              <p class="panel-desc">一般の流れと社内の進め方。案件名は出さない</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">05</span><span class="panel-badge">X・note</span></div>
+              <p class="panel-title">著作権表記の扱い方</p>
+              <p class="panel-desc">社内で使っている表記ルールから</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">06</span><span class="panel-badge">X・Instagram</span></div>
+              <p class="panel-title">仕事の4象限</p>
+              <p class="panel-desc">職種や動き方を2軸で分けた画像</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">07</span><span class="panel-badge">X</span></div>
+              <p class="panel-title">ニュースへの一言</p>
+              <p class="panel-desc">業界のニュースをディレクターの目で見る</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">08</span><span class="panel-badge">note</span></div>
+              <p class="panel-title">制作会社と何が違うか</p>
+              <p class="panel-desc">仕事の進め方を例に</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">09</span><span class="panel-badge">X・note</span></div>
+              <p class="panel-title">社内の言い回し</p>
+              <p class="panel-desc">社内でよく使う言葉の意味</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><span class="panel-no">10</span><span class="panel-badge">X・Instagram</span></div>
+              <p class="panel-title">イベントの告知と報告</p>
+              <p class="panel-desc">公開済みの出展だけを扱う</p>
+            </div>
+          </div>
+          <p class="rows-note">右上は出す場所。案件名・人・数字は出さない</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> ネタ・候補・施策など、10〜12個の小さい項目を一度に見せる。<strong>作り方:</strong> <code>.panel-grid.neta-grid</code> で5列。6列なら <code>.is-6</code>。パネルは細い罫の枠だけで、塗らない。<strong>注意:</strong> 見出しは12字まで、説明は1〜2行。12個を超えたら2枚に分ける。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">13 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 14 (PATTERN B-14: 空欄（未定）の一覧) ==================== -->
+      <section class="slide slide-paper p-rows" id="slide-14">
+        <div class="poster-head">
+          <span class="poster-name">Open Issues</span>
+          <span class="poster-tag">PATTERN B-14</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-label kind-label">論点｜たたき台から、いまも決まっていないもの</p>
+          <div class="poster-title poster-head-title"><h2 class="slide-title">決まっていない論点</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">論点は6つある。最初に決めるのは更新の担当と流れ。</p></div>
+          <div class="panel-grid tbd-index">
+            <div class="panel-card is-first reveal">
+              <div class="panel-card-header"><p class="panel-title">1. 更新の担当と流れ</p><span class="panel-badge">最初</span></div>
+              <p class="panel-desc">ネタを出す人と確認する人。更新が止まった原因はここ</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><p class="panel-title">2. 最初の1本</p></div>
+              <p class="panel-desc">代表の考えを書いた記事にするか</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><p class="panel-title">3. 下書きを作る場所</p></div>
+              <p class="panel-desc">社外で作るか、社内で作るか</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><p class="panel-title">4. 名前と数字</p></div>
+              <p class="panel-desc">取引先の名前と数字をどこまで出すか</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><p class="panel-title">5. 書き手の名義</p></div>
+              <p class="panel-desc">会社名で出すか、個人名で出すか</p>
+            </div>
+            <div class="panel-card reveal">
+              <div class="panel-card-header"><p class="panel-title">6. 理念の文</p></div>
+              <p class="panel-desc">資料ごとに文と順番が違う。どれに合わせるか</p>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 企画のたたき台で、まだ決まっていないことを最後に一覧にする（パターンAの PATTERN 40）。<strong>作り方:</strong> 枠は点線。最初に決めるものだけ <code>.is-first</code> で太い罫にし、<code>.panel-badge</code> に「最初」と書く。<strong>注意:</strong> 本文で「論点N」と書いたら、ここの番号とそろえる（check_slide.py が突き合わせる）。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">14 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 15 (PATTERN B-15: 種類ごとの一覧＋サンプル) ==================== -->
+      <section class="slide slide-paper p-dense" id="slide-15">
+        <div class="poster-head">
+          <span class="poster-name">Examples</span>
+          <span class="poster-tag">PATTERN B-15</span>
+        </div>
+        <div class="slide-body">
+          <div class="poster-title poster-head-title"><h2 class="slide-title">型の例</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">ディレクター6名と一緒につくった型の一部。中身は会社ごとにつくる。</p></div>
+          <div class="kata-b">
+            <div class="kata-rows reveal">
+              <div><h3>辞書</h3><ul><li>社内の言葉の一覧</li><li>ディレクション用語集</li><li>新任者がつまずく言葉</li></ul></div>
+              <div><h3>テンプレート</h3><ul><li>要件定義</li><li>クライアント情報シート</li><li>不在時の申し送り</li></ul></div>
+              <div><h3>チェックリスト</h3><ul><li>キックオフ</li><li>納品（Web・DTP・動画）</li><li>ディレクションのレビュー基準</li></ul></div>
+              <div><h3>手順とフロー</h3><ul><li>案件の5つの段階と確認点</li><li>進行ステータスの書き方</li><li>遅れたときの立て直し手順</li></ul></div>
+              <div><h3>ディレクター像</h3><ul><li>理想のディレクター像（新人・中堅・ベテラン）</li></ul></div>
+            </div>
+            <div class="doc-b reveal">
+              <p class="poster-label">サンプル</p>
+              <p class="doc-head">キックオフチェックリスト（抜粋）</p>
+              <p class="doc-sec">事前準備</p>
+              <ul class="col-list"><li>ヒアリングシートを先方に送り記入してもらう</li><li>営業とディレクターで事前に打ち合わせる</li><li>先方への質問を2問ずつ用意する</li></ul>
+              <p class="doc-sec">当日</p>
+              <ul class="col-list"><li>事業の内容を先方に話してもらう</li><li>競合・強み・弱みを質問する</li><li>定例の日程を決める</li></ul>
+              <p class="doc-sec">次の段階へ進む条件</p>
+              <ul class="col-list"><li>先方の担当者と連絡手段が埋まっている</li></ul>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 種類ごとの一覧の横に、そのうち1つの実物の抜粋を見せる。「何ができるか」を具体的に伝える。<strong>作り方:</strong> 左は <code>.kata-rows</code>（種類と中身を縦の罫で区切る）、右は <code>.doc-b</code>（文書の見出しと <code>.col-list</code>）。<strong>注意:</strong> 種類は5つまで。サンプルは抜粋と書き、全文は載せない。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">15 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 16 (PATTERN B-16: 左に手順、右にサンプル) ==================== -->
+      <section class="slide slide-paper p-dense" id="slide-16">
+        <div class="poster-head">
+          <span class="poster-name">Terms</span>
+          <span class="poster-tag">PATTERN B-16</span>
+        </div>
+        <div class="slide-body">
+          <div class="split">
+            <div>
+              <div class="poster-title"><h2 class="slide-title">型づくりは用語から始める</h2></div>
+              <div class="poster-sub"><p class="slide-subtitle">同じ言葉を同じ意味で使えると、型の中身も伝わる。</p></div>
+              <ul class="step-list reveal" style="margin-top:16px">
+                <li><b>1</b><div><strong>一般の用語集をもとにする</strong><span>公開されている用語集から、自社で使う用語を選ぶ</span></div></li>
+                <li><b>2</b><div><strong>自社の用語を足す</strong><span>社内での呼び方、略語、ツール名を書き足す</span></div></li>
+                <li><b>3</b><div><strong>新任者向けにまとめる</strong><span>入社1週目につまずく言葉を先に覚えられる形にする</span></div></li>
+              </ul>
+              <p class="link-note">用語集の置き場：<a href="https://example.com/" target="_blank" rel="noopener noreferrer">example.com</a></p>
+            </div>
+            <div class="doc-b reveal">
+              <p class="poster-label">サンプル</p>
+              <p class="doc-head">自社の用語集（抜粋）</p>
+              <div class="term-entry"><div class="term-head"><strong>ワイヤーフレーム</strong><span>わいやーふれーむ</span></div><dl><dt>意味</dt><dd>画面の要素と配置を線で示した設計図</dd><dt>社内での呼び方</dt><dd>「ワイヤー」「画面設計」</dd><dt>使う場面</dt><dd>デザインに入る前に構成を合意する</dd></dl></div>
+              <div class="term-entry"><div class="term-head"><strong>キックオフ</strong><span>きっくおふ</span></div><dl><dt>意味</dt><dd>案件の始まりにクライアントと目線を合わせる打ち合わせ</dd><dt>社内での呼び方</dt><dd>「KO」</dd><dt>使う場面</dt><dd>担当者・進め方・連絡手段を決める</dd></dl></div>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 左で進め方を説明し、右でできあがるものを見せる。<strong>作り方:</strong> <code>.split</code> で左右に分け、タイトルも左の列に入れる。左は番号つきの手順（<code>.step-list</code>）、右は <code>.doc-b</code>（用語なら <code>.term-entry</code>）。<strong>注意:</strong> 手順は4つまで。右のサンプルは2件まで。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">16 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 17 (PATTERN B-17: 左にレーダー図、右に手順) ==================== -->
+      <section class="slide slide-paper p-dense" id="slide-17">
+        <div class="poster-head">
+          <span class="poster-name">Career</span>
+          <span class="poster-tag">PATTERN B-17</span>
+        </div>
+        <div class="slide-body">
+          <div class="split">
+            <div>
+              <div class="poster-title"><h2 class="slide-title">目標までのキャリアを決める</h2></div>
+              <div class="poster-sub"><p class="slide-subtitle">2つの軸で現在地を確かめ、次の目標と行動を本人と決める。</p></div>
+              <div class="radar-b reveal">
+                <svg viewBox="-24 4 348 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="5つの領域でいまの状態と次の目標を重ねたレーダー図"><polygon points="150.0,110.4 166.7,122.6 160.3,142.2 139.7,142.2 133.3,122.6" class="rg"/><polygon points="150.0,92.8 183.5,117.1 170.7,156.5 129.3,156.5 116.5,117.1" class="rg"/><polygon points="150.0,75.2 200.2,111.7 181.0,170.7 119.0,170.7 99.8,111.7" class="rg"/><polygon points="150.0,57.6 217.0,106.2 191.4,185.0 108.6,185.0 83.0,106.2" class="rg"/><polygon points="150.0,40.0 233.7,100.8 201.7,199.2 98.3,199.2 66.3,100.8" class="rg"/><line x1="150" y1="128" x2="150.0" y2="40.0" class="rg"/><line x1="150" y1="128" x2="233.7" y2="100.8" class="rg"/><line x1="150" y1="128" x2="201.7" y2="199.2" class="rg"/><line x1="150" y1="128" x2="98.3" y2="199.2" class="rg"/><line x1="150" y1="128" x2="66.3" y2="100.8" class="rg"/><polygon points="150.0,57.6 217.0,106.2 181.0,170.7 108.6,185.0 83.0,106.2" class="r-goal"/><polygon points="150.0,75.2 183.5,117.1 170.7,156.5 108.6,185.0 116.5,117.1" class="r-now"/><text x="150.0" y="24.6" text-anchor="middle" font-size="14" font-weight="700">プランニング</text><text x="252.1" y="98.8" text-anchor="middle" font-size="14" font-weight="700">進行管理</text><text x="213.1" y="218.9" text-anchor="middle" font-size="14" font-weight="700">テクニカル</text><text x="86.9" y="218.9" text-anchor="middle" font-size="14" font-weight="700">デザイン</text><text x="47.9" y="98.8" text-anchor="middle" font-size="14" font-weight="700">マーケティング</text></svg>
+                <div class="radar-legend"><i class="lg-now"></i>いまの状態（as is）<i class="lg-goal"></i>次の目標（to be）</div>
+              </div>
+            </div>
+            <div class="reveal">
+              <ul class="step-list">
+                <li><b>1</b><div><strong>現在地を確かめる</strong><span>型と個性の2つの軸で、いまの状態を領域ごとに見る</span></div></li>
+                <li><b>2</b><div><strong>次の目標を決める</strong><span>次に目指す役割と、伸ばす領域を本人が選ぶ</span></div></li>
+                <li><b>3</b><div><strong>差を出す</strong><span>いまと目標の差を仕事の場面で書き出す</span></div></li>
+                <li><b>4</b><div><strong>行動を決める</strong><span>差を埋める行動を決めて実案件で試す</span></div></li>
+              </ul>
+              <p class="poster-band"><strong>進め方</strong>1on1で本人と一緒に決める。領域は会社の評価の項目に合わせる。</p>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> いまの状態と目標の差を図で見せ、埋める手順を横に並べる。<strong>作り方:</strong> B-16 の <code>.split</code> の左に <code>.radar-b</code>。いまの状態は <code>.r-now</code>（塗り）、目標は <code>.r-goal</code>（点線）。頂点の座標はSVGに直接書く。<strong>注意:</strong> 領域は5〜6つ。色を足さず、塗りと点線で分ける。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">17 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ############### 流れ（時間・つながり） ############### -->
+
+      <!-- ==================== SLIDE 18 (PATTERN B-18: 日付つきの流れ) ==================== -->
+      <section class="slide slide-paper p-rows" id="slide-18">
+        <div class="poster-head">
+          <span class="poster-name">Timeline</span>
+          <span class="poster-tag">PATTERN B-18</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-label kind-label">事実｜議事録から（12/07まで）</p>
+          <div class="poster-title poster-head-title"><h2 class="slide-title">10月から12月の決定</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">打ち出しを1つに絞り、採用ページは公式サイトと地続きにすると決めた。</p></div>
+          <div class="poster-steps">
+            <div class="poster-step reveal">
+              <p class="step-date">10/06</p>
+              <h3>方針発表</h3>
+              <p>目指す会社像を決めた。発信は採用につなげる活動として強める。</p>
+            </div>
+            <div class="poster-step reveal">
+              <p class="step-date">10/27</p>
+              <h3>採用定例</h3>
+              <p>サイト全体ではなく採用ページだけを直す案で進める。</p>
+            </div>
+            <div class="poster-step reveal">
+              <p class="step-date">11/07</p>
+              <h3>組織の見直し</h3>
+              <p>媒体ごとの使い方を検討する。広報インターンの採用も施策に入った。</p>
+            </div>
+            <div class="poster-step reveal">
+              <p class="step-date">11/10</p>
+              <h3>広報の打ち合わせ</h3>
+              <p>採用とパートナー集めはSNSとサイトで進める。</p>
+            </div>
+            <div class="poster-step reveal">
+              <p class="step-date">11/24・12/01</p>
+              <h3>採用定例</h3>
+              <p>言葉にする作業は年内に進める。動画は外部に頼む予定。</p>
+            </div>
+            <div class="poster-step reveal">
+              <p class="step-date">12/07</p>
+              <h3>打ち合わせ</h3>
+              <p>採用ページは公式サイトと地続きにする。公開は4月まで。</p>
+            </div>
+          </div>
+          <p class="rows-note">※ 11/10の打ち合わせでは、たたき台の10項目は決めきれなかった</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> これまでの経緯や今後の予定を、日付ごとに6つまで見せる。<strong>作り方:</strong> <code>.poster-steps</code> は3列。4つ目から2段目に折り返す。日付は <code>.step-date</code>。<strong>注意:</strong> 本文は2行まで。7つ以上ならスイムレーンや一覧（B-11）に替える。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">18 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 19 (PATTERN B-19: 矢印でつなぐ列) ==================== -->
+      <section class="slide slide-ink" id="slide-19">
+        <div class="poster-head">
+          <span class="poster-name">Get Started</span>
+          <span class="poster-tag">PATTERN B-19</span>
+        </div>
+        <div class="slide-body">
+          <div class="poster-title poster-head-title"><h2 class="slide-title">ご相談の進め方</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">対象のチームと優先する課題を確認して、支援の範囲を決める。</p></div>
+          <div class="poster-cols is-3 is-flow">
+            <div class="poster-col reveal">
+              <div class="big-num is-small">01</div>
+              <h3>悩みを伺う</h3>
+              <ul class="col-list"><li>対象者の役割</li><li>いま困っている仕事</li><li>既存の研修・資料・会議体</li></ul>
+            </div>
+            <div class="poster-col reveal">
+              <div class="big-num is-small">02</div>
+              <h3>取り組みを決める</h3>
+              <ul class="col-list"><li>1on1とキャリアの目標</li><li>型づくり</li><li>教える場づくり</li></ul>
+            </div>
+            <div class="poster-col reveal">
+              <div class="big-num is-small">03</div>
+              <h3>仕事の中で始める</h3>
+              <ul class="col-list"><li>既存の会議や1on1に組み込む</li><li>4〜6か月を目安に型をつくる</li><li><a href="https://example.com/" target="_blank" rel="noopener noreferrer">相談の申し込みページ</a></li></ul>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 順番に進む手順を3〜4つで見せる。最後のページの「次の一歩」にも使う。<strong>作り方:</strong> 3つ並び・4つ並びの <code>.poster-cols</code> に <code>.is-flow</code> を足すと、列の間に「→」が出る。番号は <code>.big-num.is-small</code>。<strong>注意:</strong> 順番のない並びには付けない。インクの面でも使える。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">19 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 20 (PATTERN B-20: 段ごとのつながり) ==================== -->
+      <section class="slide slide-paper p-rows" id="slide-20">
+        <div class="poster-head">
+          <span class="poster-name">Media Map</span>
+          <span class="poster-tag">PATTERN B-20</span>
+        </div>
+        <div class="slide-body">
+          <p class="poster-label kind-label">案｜受け皿の道具はまだ決めていない</p>
+          <div class="poster-title poster-head-title"><h2 class="slide-title">媒体のつながり（案）</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">媒体ごとに投稿の次の行き先を決め、受け皿を通して応募につなげる。</p></div>
+          <div class="flow-map">
+            <div class="flow-col reveal">
+              <div class="flow-head"><span class="flow-no">01</span><span class="flow-name">見つけてもらう</span></div>
+              <p class="flow-goal">目的 01 知ってもらう</p>
+              <div class="flow-card"><b>X</b><span>リリースした案件・記事の更新を流す</span><em class="flow-next">→ note・公式サイト</em></div>
+              <div class="flow-card"><b>イベント・登壇</b><span>展示会や勉強会で直接会う</span><em class="flow-next">→ 受け皿に登録してもらう</em></div>
+              <div class="flow-card"><b>Instagram</b><span>現場とイベントの様子を見せる</span><em class="flow-next">→ note</em></div>
+            </div>
+            <div class="flow-arrow" aria-hidden="true">›</div>
+            <div class="flow-col reveal">
+              <div class="flow-head"><span class="flow-no">02</span><span class="flow-name">深く知ってもらう</span></div>
+              <p class="flow-goal">目的 01 知ってもらう</p>
+              <div class="flow-card"><b>note</b><span>代表の考え、用語集、ニュースへの一言</span><em class="flow-next">→ 受け皿に登録してもらう</em></div>
+              <div class="flow-card"><b>採用サイト</b><span>社員インタビューと募集</span><em class="flow-next">→ 応募</em></div>
+              <div class="flow-card"><b>公式サイト</b><span>実績を年・担当範囲つきで載せる</span><em class="flow-next">→ 採用ページ・受け皿</em></div>
+            </div>
+            <div class="flow-arrow" aria-hidden="true">›</div>
+            <div class="flow-col is-key reveal">
+              <div class="flow-head"><span class="flow-no">03</span><span class="flow-name">つながっておく</span></div>
+              <p class="flow-goal">目的 02 採用とパートナー集め</p>
+              <div class="flow-card is-tbd is-span"><b>受け皿（メールマガジンなど）</b><span>今すぐ動かない人にも登録してもらう。道具は未定</span><em class="flow-next">→ 新しい記事・募集を知らせる</em></div>
+              <div class="flow-card"><b>集める相手</b><span>採用候補者、パートナー、インターンの候補</span></div>
+            </div>
+            <div class="flow-arrow" aria-hidden="true">›</div>
+            <div class="flow-col reveal">
+              <div class="flow-head"><span class="flow-no">04</span><span class="flow-name">動いてもらう</span></div>
+              <p class="flow-goal">目的 02 採用とパートナー集め</p>
+              <div class="flow-card"><b>採用ページ</b><span>カジュアル面談の申し込みと応募</span></div>
+              <div class="flow-card"><b>採用サイトで応募</b><span>応募は管理ツールに取り込む</span></div>
+              <div class="flow-card"><b>パートナー募集ページ</b><span>条件が決まってから作る</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 段ごとに複数の要素があり、要素ごとに次の行き先が違う流れ（媒体の導線など）。<strong>作り方:</strong> <code>.flow-map</code> の中に <code>.flow-col</code> と <code>.flow-arrow</code> を交互に4段。枠の行の高さは段をまたいでそろう。強調する段は <code>.is-key</code>（太い罫）、未定の枠は <code>.is-tbd</code>（点線）。<strong>注意:</strong> 1段の枠は3つまで。2段ぶんの高さにする枠は <code>.is-span</code>。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">20 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 21 (PATTERN B-21: 置き場のハブ図) ==================== -->
+      <section class="slide slide-paper p-dense" id="slide-21">
+        <div class="poster-head">
+          <span class="poster-name">Knowledge</span>
+          <span class="poster-tag">PATTERN B-21</span>
+        </div>
+        <div class="slide-body">
+          <div class="poster-title poster-head-title"><h2 class="slide-title">型の置き方</h2></div>
+          <div class="poster-sub"><p class="slide-subtitle">型とナレッジを1か所に毎日書き足し、AIで引き出して仕事に使う。</p></div>
+          <div class="kb-b">
+            <div class="kb-side reveal">
+              <p class="poster-label">日々入れる</p>
+              <ul>
+                <li><strong>チームの型</strong><span>テンプレート・チェックリスト・手順</span></li>
+                <li><strong>ナレッジとノウハウ</strong><span>うまくいった進め方とコツ</span></li>
+                <li><strong>一次情報</strong><span>現場で見聞きした事実と記録</span></li>
+                <li><strong>失敗例と対処法</strong><span>つまずいた場面と立て直し方</span></li>
+              </ul>
+            </div>
+            <span class="kb-arrow" aria-hidden="true">→</span>
+            <div class="kb-core reveal">
+              <p class="core-title">社内のナレッジ置き場</p>
+              <p class="core-tools">GitHub・Notion・Googleドライブなど</p>
+              <p class="core-ai">AIで必要な情報を引き出す</p>
+            </div>
+            <span class="kb-arrow" aria-hidden="true">→</span>
+            <div class="kb-side reveal">
+              <p class="poster-label">必要なときに使う</p>
+              <ul>
+                <li><strong>自分の業務に使う</strong><span>提案や進行の下書きをつくる</span></li>
+                <li><strong>困っている部分を補う</strong><span>経験のない場面で手順を引く</span></li>
+                <li><strong>クライアントに伝える</strong><span>説明や提案の材料にする</span></li>
+                <li><strong>採用に使う</strong><span>社外に出せるナレッジは採用広報の材料になる</span></li>
+              </ul>
+            </div>
+          </div>
+          <p class="kb-loop reveal"><b>↻</b>使って気づいたことを置き場に書き足す</p>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 1つの置き場（仕組み・ツール）に何を入れて、何に使うかを見せる。<strong>作り方:</strong> <code>.kb-b</code> の5列。左右は <code>.kb-side</code> の一覧、真ん中は <code>.kb-core</code>（上下を太い罫で挟む）。戻りの流れは下の <code>.kb-loop</code> に1行。<strong>注意:</strong> 左右は4項目まで。真ん中は箱で囲まず、罫だけにする。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">21 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 22 (PATTERN B-22: 期間×層のマトリクス) ==================== -->
+      <section class="slide slide-paper p-dense" id="slide-22">
+        <div class="poster-head">
+          <span class="poster-name">Timeline</span>
+          <span class="poster-tag">PATTERN B-22</span>
+        </div>
+        <div class="slide-body">
+          <div>
+            <div class="poster-title"><h2 class="slide-title">支援の期間と成果が出る時期</h2></div>
+            <div class="poster-sub"><p class="slide-subtitle">育成は時間がかかるので、6か月以上の支援をすすめる。</p></div>
+            <div class="lane-b reveal">
+              <div class="lane-row is-head"><div></div><div>1〜3か月</div><div>4〜6か月</div><div>7か月〜</div></div>
+              <div class="lane-row"><div class="lane-label">チーム<span>チーム会議</span></div><div>必要な情報が出そろう</div><div>型ができる</div><div class="is-key">型を使った成果が出る</div></div>
+              <div class="lane-row"><div class="lane-label">個人<span>1on1</span></div><div>現在地と目標を決める</div><div>行動を実案件で試す</div><div class="is-key">個人の成果が出る</div></div>
+              <div class="lane-row"><div class="lane-label">共通<span>教える場</span></div><div class="is-span">社内勉強会と社内発表を定期的に開く</div></div>
+            </div>
+            <p class="lane-hint reveal"><span class="lane-key"></span>濃い色は成果が出る時期。期間は対象の人数と課題で変わるので、初回の相談で目安を出す。</p>
+            <p class="poster-band reveal"><strong>6か月で社内に残るもの</strong>用語集・型（テンプレート・チェックリスト・手順）・一人ひとりの目標と行動の記録</p>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 期間（列）ごとに、層（チーム・個人など。行）で何が起きるかを見せる。<strong>作り方:</strong> <code>.lane-b</code> の中に <code>.lane-row</code>。1行目は <code>.is-head</code>。全期間に続くものは <code>.is-span</code>、山場のマスだけ <code>.is-key</code>（インクの色で塗る）。<strong>注意:</strong> 塗るマスは1行に1つまで。凡例（<code>.lane-hint</code>）で塗りの意味を書く。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">22 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ############### 数字 ############### -->
+
+      <!-- ==================== SLIDE 23 (PATTERN B-23: 主役の数字) ==================== -->
+      <section class="slide slide-ink p-stat" id="slide-23">
+        <div class="poster-head">
+          <span class="poster-name">Result</span>
+          <span class="poster-tag">PATTERN B-23</span>
+        </div>
+        <div class="slide-body">
+          <div class="stat-big reveal">14<small>日</small></div>
+          <div class="stat-text reveal">
+            <p class="poster-label">目標</p>
+            <div class="poster-title"><h2 class="slide-title">公開までを14日にする</h2></div>
+            <div class="poster-sub"><p class="slide-subtitle">いまは依頼から公開まで平均30日かかっています。確認の往復を減らし、半分以下にします。</p></div>
+            <p class="stat-note slide-source">※ 30日は2026年4〜9月の12案件の平均（御社の管理表から算出）</p>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 1つの数字（目標・結果）を1枚で見せる。<strong>作り方:</strong> 数字は <code>.stat-big</code>、単位は <code>small</code>。右に見出しと補足、出典は <code>.stat-note.slide-source</code>。数え上げるなら数字に <code>.countup</code> を足す。<strong>注意:</strong> 数字は3桁まで。1枚に数字は1つ。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">23 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 24 (PATTERN B-24: 数字を矢印でつなぐ) ==================== -->
+      <section class="slide slide-ink" id="slide-24">
+        <div class="poster-head">
+          <span class="poster-name">Team</span>
+          <span class="poster-tag">PATTERN B-24</span>
+        </div>
+        <div class="slide-body">
+          <div>
+            <div class="poster-title"><h2 class="slide-title">型でやり方をそろえる</h2></div>
+            <div class="poster-sub"><p class="slide-subtitle">100人いれば100通りあるやり方を、チームで合意して50通り・25通りに絞る。</p></div>
+            <div class="funnel-b">
+              <div class="f1 reveal"><div class="f-num">100<small>通り</small></div><p>ディレクターごとに進め方が違い、品質と速さがばらつく</p></div>
+              <span class="f-arrow" aria-hidden="true">→</span>
+              <div class="f2 reveal"><div class="f-num">50<small>通り</small></div><p>良いやり方をチームで出し合い、共通で使う型を決める</p></div>
+              <span class="f-arrow" aria-hidden="true">→</span>
+              <div class="f3 reveal"><div class="f-num">25<small>通り</small></div><p>案件で使った結果を戻し、型をさらに絞り込む</p></div>
+            </div>
+            <p class="poster-band reveal"><strong>型の残し方</strong>チームで合意した型を全員で使う。型はAIのスキルにして社内に残す。</p>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 数が減っていく（増えていく）変化を、3つの数字で見せる。<strong>作り方:</strong> <code>.funnel-b</code> に <code>.f1</code>〜<code>.f3</code> と矢印。数字の字の大きさは150px・104px・64pxの順に小さくする。<strong>注意:</strong> 数字は3つまで。紙の面で使うときは、説明の上の罫を <code>--duo-rgb</code> に替える。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">24 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 25 (PATTERN B-25: 料金のプラン) ==================== -->
+      <section class="slide slide-paper p-dense" id="slide-25">
+        <div class="poster-head">
+          <span class="poster-name">Plans</span>
+          <span class="poster-tag">PATTERN B-25</span>
+        </div>
+        <div class="slide-body">
+          <div>
+            <div class="poster-title"><h2 class="slide-title">2つのプラン</h2></div>
+            <div class="poster-sub"><p class="slide-subtitle">打ち合わせの頻度で2つのプランから選ぶ。どちらも6か月以上の契約をすすめる。</p></div>
+            <div class="poster-cols is-2">
+              <div class="poster-col reveal">
+                <p class="poster-label">Plan A</p>
+                <h3>ライト</h3>
+                <div class="big-num is-small">¥100,000<small>/ 月（税別）</small></div>
+                <ul class="col-list"><li>月1回の定例</li><li>育成の目標と課題の整理</li><li>チームでつくった型のレビュー</li></ul>
+                <p class="slide-source">※型づくりは社内で進め、月1回の定例で見直す。6か月で60万円（税別）。</p>
+              </div>
+              <div class="poster-col reveal">
+                <p class="poster-label">Plan B</p>
+                <h3>スタンダード</h3>
+                <div class="big-num is-small">¥200,000<small>/ 月（税別）</small></div>
+                <ul class="col-list"><li>週1回の定例</li><li>PLAN Aのすべて</li><li>メンバー1on1とキャリアの目標づくり</li><li>型づくりとAIのスキル化</li></ul>
+                <p class="slide-source">※週1回の定例に加え、1on1と型づくりまで一緒に進める。6か月で120万円（税別）。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 料金のプランを2〜3つ並べて選んでもらう。<strong>作り方:</strong> 2つ並び（<code>.poster-cols.is-2</code>）に、金額の <code>.big-num.is-small</code> と内容の <code>.col-list</code>、総額の <code>.slide-source</code>。3つなら <code>.is-3</code>。<strong>注意:</strong> 金額は税別・税込を必ず書く。すすめるプランに印を付けるときも、色の面は使わない。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">25 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ############### 切り口 ############### -->
+
+      <!-- ==================== SLIDE 26 (PATTERN B-26: 2軸の2×2) ==================== -->
+      <section class="slide slide-paper p-dense" id="slide-26">
+        <div class="poster-head">
+          <span class="poster-name">Track Record</span>
+          <span class="poster-tag">PATTERN B-26</span>
+        </div>
+        <div class="slide-body">
+          <div>
+            <div class="poster-title"><h2 class="slide-title">支援の実績</h2></div>
+            <div class="poster-sub"><p class="slide-subtitle">個人とチーム、継続と単発の組み合わせで支援してきた。</p></div>
+            <div class="matrix-b reveal">
+              <div class="mx-y"><span>継続</span><span class="ln"></span><span class="nm">関わる期間</span><span class="ln"></span><span>単発</span></div>
+              <div class="mx-grid">
+                <div><h3>継続 × 個人を伸ばす</h3><p class="names">教育会社｜講座の共同開発</p><p>カリキュラム設計、受講者へのインタビュー、講師を確保する体制づくり。</p></div>
+                <div><h3>継続 × チームを整える</h3><p class="names">制作会社｜ディレクター6名</p><p>1on1とチーム会議で進め方の型をつくる。</p></div>
+                <div><h3>単発 × 個人を伸ばす</h3><p class="names">事業会社｜話す力のワークショップ</p><p>社内メンバー向けに、人前で話す苦手意識を減らす場を開く。</p></div>
+                <div><h3>単発 × チームを整える</h3><p class="names">教育会社｜研修後のワークショップ</p><p>研修のフォローアップとしてワークショップを設計する。</p></div>
+              </div>
+              <div class="mx-x"><span>個人</span><span class="ln"></span><span>育てる対象</span><span class="ln"></span><span>チーム</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 実績や施策を2つの軸で4つに分けて見せる。<strong>作り方:</strong> <code>.matrix-b</code> の左に縦軸（<code>.mx-y</code>）、下に横軸（<code>.mx-x</code>）。軸は「端の値・線・軸の名前・線・端の値」。マスは <code>.mx-grid</code> で罫だけ。<strong>注意:</strong> マスの見出しは「縦の値 × 横の値」にそろえる。軸の名前は6字まで。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">26 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ############### 人・会社 ############### -->
+
+      <!-- ==================== SLIDE 27 (PATTERN B-27: 写真＋文) ==================== -->
+      <section class="slide slide-paper p-photo" id="slide-27">
+        <div class="poster-head">
+          <span class="poster-name">Profile</span>
+          <span class="poster-tag">PATTERN B-27</span>
+        </div>
+        <div class="slide-body">
+          <div class="halftone"><img src="./profile-photo.svg" alt="担当者の写真"></div>
+          <div class="photo-text reveal">
+            <p class="poster-label">担当</p>
+            <div class="poster-display is-mid"><h2 class="slide-title">Your<br>Name</h2></div>
+            <div class="poster-sub"><p class="slide-subtitle">〇〇 太郎 / 〇〇株式会社 代表取締役</p></div>
+            <ul class="profile-list">
+              <li><span>ROLE</span>進め方の設計と、毎週の打ち合わせの進行を担当します</li>
+              <li><span>CAREER</span>ここに経歴を1行で書く</li>
+              <li><span>CONTACT</span>example.com</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 担当者を1人紹介する。<strong>作り方:</strong> 左に網点の写真（<code>.halftone</code>）、右に英字の名前と <code>.profile-list</code>。写真はカラーのまま入れてよい。<strong>注意:</strong> 一覧は3〜4行。会社概要まで載せるなら B-28。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">27 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+      <!-- ==================== SLIDE 28 (PATTERN B-28: 担当者・会社概要) ==================== -->
+      <section class="slide slide-paper p-photo p-dense" id="slide-28">
+        <div class="poster-head">
+          <span class="poster-name">Profile</span>
+          <span class="poster-tag">PATTERN B-28</span>
+        </div>
+        <div class="slide-body">
+          <div class="halftone"><img src="./profile-photo.svg" alt="担当者の写真"></div>
+          <div class="photo-text reveal">
+            <div class="poster-title"><h2 class="slide-title">担当者・会社概要</h2></div>
+            <div class="poster-sub"><p class="slide-subtitle">窓口は代表の〇〇が務める。</p></div>
+            <div class="profile-cols">
+              <div>
+                <p class="poster-label">担当者プロフィール</p>
+                <p class="poster-display profile-en">Your<br>Name</p>
+                <p><b>〇〇 太郎</b>　〇〇株式会社 代表取締役</p>
+                <p style="margin-top:6px">ここに担当者の経歴を書く。職歴を時系列で並べ、いまの立場に至る流れが1本でつながるようにする。実績の規模や在籍年数を数字で入れる。</p>
+              </div>
+              <div>
+                <p class="poster-label">会社概要</p>
+                <p style="font-weight:900;margin:4px 0 8px">〇〇株式会社</p>
+                <dl class="company-dl"><dt>英語表記</dt><dd>〇〇 Inc.</dd><dt>代表者</dt><dd>〇〇 太郎</dd><dt>設立</dt><dd>20〇〇年〇月〇日</dd><dt>所在地</dt><dd>〇〇県〇〇市〇〇 1-2-3</dd><dt>事業内容</dt><dd>事業内容をここに書く</dd></dl>
+                <p style="margin-top:6px">主な取引先：〇〇株式会社、〇〇株式会社 ほか</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 提案書の最後に、担当者と会社概要を1枚にまとめる。<strong>作り方:</strong> 写真＋文（B-27）に <code>.p-dense</code> を足して写真を細くし、右を <code>.profile-cols</code> の2列にする。会社概要は <code>.company-dl</code>。<strong>注意:</strong> 肩書き・取引先は提案した時点のものに直す。</div>
+        <div class="poster-foot">
+          <span class="slide-page-number">28 / 28</span>
+          <span>PATTERN B CATALOG</span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- NAVIGATION CONTROL BAR -->
+  <div id="nav-controls">
+    <button id="prev-btn" class="nav-btn" disabled aria-label="前のスライド">
+      <svg viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+    </button>
+    
+    <div class="toc-select-wrapper">
+      <select id="toc-select" aria-label="スライド選択">
+        <option value="slide-1">1. B-01 表紙</option>
+        <option value="slide-2">2. B-02 中表紙</option>
+        <option value="slide-3">3. B-03 目指す状態</option>
+        <option value="slide-4">4. B-04 ステートメント</option>
+        <option value="slide-5">5. B-05 言葉＋循環</option>
+        <option value="slide-6">6. B-06 3つ並び</option>
+        <option value="slide-7">7. B-07 ラベルつきの列＋やること</option>
+        <option value="slide-8">8. B-08 4つ並び</option>
+        <option value="slide-9">9. B-09 よい行動とよくない行動の対</option>
+        <option value="slide-10">10. B-10 2つの軸と大きな和文</option>
+        <option value="slide-11">11. B-11 一覧</option>
+        <option value="slide-12">12. B-12 文の多い一覧</option>
+        <option value="slide-13">13. B-13 小さいパネルの敷き詰め</option>
+        <option value="slide-14">14. B-14 空欄（未定）の一覧</option>
+        <option value="slide-15">15. B-15 種類ごとの一覧＋サンプル</option>
+        <option value="slide-16">16. B-16 左に手順、右にサンプル</option>
+        <option value="slide-17">17. B-17 左にレーダー図、右に手順</option>
+        <option value="slide-18">18. B-18 日付つきの流れ</option>
+        <option value="slide-19">19. B-19 矢印でつなぐ列</option>
+        <option value="slide-20">20. B-20 段ごとのつながり</option>
+        <option value="slide-21">21. B-21 置き場のハブ図</option>
+        <option value="slide-22">22. B-22 期間×層のマトリクス</option>
+        <option value="slide-23">23. B-23 主役の数字</option>
+        <option value="slide-24">24. B-24 数字を矢印でつなぐ</option>
+        <option value="slide-25">25. B-25 料金のプラン</option>
+        <option value="slide-26">26. B-26 2軸の2×2</option>
+        <option value="slide-27">27. B-27 写真＋文</option>
+        <option value="slide-28">28. B-28 担当者・会社概要</option>
+      </select>
+    </div>
+
+    <span id="page-indicator">1 / 28</span>
+
+    <button id="next-btn" class="nav-btn" aria-label="次のスライド">
+      <svg viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+    </button>
+
+    <div id="progress-bar">
+      <div id="progress-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- ------------------------------------------------------------------
+       紙の色とインクの色の自動生成（パターンB）
+       表紙の data-accent を紙の色（--paper）にし、同じ色相で暗くした色を
+       インクの色（--duo）にする。紙とインクのコントラストが目標を超えるまで暗くする。
+       目標は紙の明るさで変える（ピンク 4.5:1 前後〜黄色 8:1）。
+       一律に高くすると、ピンクなどでインクが黒と見分けがつかず、2色刷りに見えない。
+       一律に低くすると、黄色などでインクが薄くなり、文字が読みにくい。
+       紙の色は明るい色にする（暗い色だとインクと見分けがつかない）。
+       ------------------------------------------------------------------ -->
+  <script>
+    (function () {
+      function lum(c) {
+        var a = c.map(function (v) {
+          v /= 255;
+          return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+      }
+      function ratio(x, y) {
+        var a = lum(x), b = lum(y);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      }
+      function toHsl(c) {
+        var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+        var hh = 0, s = 0, l = (mx + mn) / 2;
+        if (d) {
+          s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+          hh = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+          hh /= 6;
+        }
+        return [hh, s, l];
+      }
+      function toRgb(hsl) {
+        var hh = hsl[0], s = hsl[1], l = hsl[2];
+        if (!s) { var v = Math.round(l * 255); return [v, v, v]; }
+        var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+        function ch(t) {
+          if (t < 0) t += 1; if (t > 1) t -= 1;
+          if (t < 1 / 6) return p + (q - p) * 6 * t;
+          if (t < 1 / 2) return q;
+          if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+          return p;
+        }
+        return [ch(hh + 1 / 3), ch(hh), ch(hh - 1 / 3)].map(function (v) { return Math.round(v * 255); });
+      }
+      function hex(c) {
+        return '#' + c.map(function (v) {
+          return ('0' + Math.max(0, Math.min(255, v)).toString(16)).slice(-2);
+        }).join('');
+      }
+
+      function apply(raw) {
+        var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(raw == null ? '' : raw).trim());
+        if (!m) return false;
+        var h = m[1];
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        var paper = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+
+        // 同じ色相のまま暗くしていき、紙と目標のコントラストを超えた最初の色をインクにする
+        var target = Math.max(4.5, Math.min(8, 4.5 + (lum(paper) - 0.25) * 10));
+        var hsl = toHsl(paper), duo = [0, 0, 0];
+        for (var i = 0; i <= 100; i++) {
+          var l = hsl[2] - i / 100;
+          if (l < 0) break;
+          var cand = toRgb([hsl[0], hsl[1], l]);
+          if (ratio(cand, paper) >= target) { duo = cand; break; }
+        }
+        if (lum(paper) < 0.2) console.warn('[パターンB] 紙の色が暗すぎます。明るい色にしてください:', hex(paper));
+
+        var s = document.documentElement.style;
+        s.setProperty('--paper', hex(paper));
+        s.setProperty('--paper-rgb', paper.join(', '));
+        s.setProperty('--duo', hex(duo));
+        s.setProperty('--duo-rgb', duo.join(', '));
+        return hex(paper);
+      }
+
+      function current() {
+        return getComputedStyle(document.documentElement).getPropertyValue('--paper').trim() || '#d7ff00';
+      }
+
+      window.DiSAAccent = { apply: apply, current: current };
+
+      var host = document.querySelector('[data-accent]');
+      if (host && apply(host.getAttribute('data-accent')) === false) {
+        console.warn('[accent] カラーコードが不正です:', host.getAttribute('data-accent'));
+      }
+    })();
+  </script>
+
+  <!-- ▼制作用: 上のピッカーUIを動かすスクリプト。納品前にこの script ごと削除する -->
+  <script>
+    (function () {
+      var box = document.querySelector('.accent-picker');
+      if (!box || !window.DiSAAccent) return;
+
+      var swatch = box.querySelector('input[type="color"]');
+      var code = box.querySelector('input[type="text"]');
+      var host = document.querySelector('[data-accent]') || document.querySelector('.slide-lead');
+
+      function sync(hex) {
+        swatch.value = hex;
+        code.value = hex;
+        code.classList.remove('is-invalid');
+        if (host) host.setAttribute('data-accent', hex);
+      }
+
+      sync(window.DiSAAccent.current());
+
+      swatch.addEventListener('input', function () {
+        var hex = window.DiSAAccent.apply(swatch.value);
+        if (hex) sync(hex);
+      });
+
+      // 打ちかけの値でエラーを出さないよう、正しく読めたときだけ反映する
+      code.addEventListener('input', function () {
+        var hex = window.DiSAAccent.apply(code.value);
+        if (hex) {
+          swatch.value = hex;
+          code.classList.remove('is-invalid');
+          if (host) host.setAttribute('data-accent', hex);
+        } else {
+          code.classList.add('is-invalid');
+        }
+      });
+
+      // 入力を離れたタイミングで #rrggbb 表記に揃える（打っている最中は邪魔しない）
+      code.addEventListener('change', function () {
+        var hex = window.DiSAAccent.apply(code.value);
+        if (hex) sync(hex);
+        else sync(window.DiSAAccent.current());
+      });
+    })();
+  </script>
+
+  <!-- Slide Core Engine Script -->
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const prevBtn = document.getElementById('prev-btn');
+      const nextBtn = document.getElementById('next-btn');
+      const pageIndicator = document.getElementById('page-indicator');
+      const progressBarFill = document.getElementById('progress-bar-fill');
+      const tocSelect = document.getElementById('toc-select');
+      const wrapper = document.getElementById('presentation-wrapper');
+      
+      let currentIndex = 0;
+      // 最後に見ていたページを覚えるのは手元のプレビュー（ファイル・localhost）だけ。公開したスライドは毎回1枚目から開く（2026-11-26）
+      const isLocalPreview = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+
+      // Scaling presentation wrapper to fit window
+      const scalePresentation = () => {
+        const targetWidth = 1280;
+        const targetHeight = 720;
+        const scaleX = window.innerWidth / targetWidth;
+        const scaleY = window.innerHeight / targetHeight;
+        const scale = Math.min(scaleX, scaleY, 1.35); // 最大拡大率を少し制限して高精細を保つ
+        wrapper.style.transform = `scale(${scale})`;
+      };
+      
+      window.addEventListener('resize', scalePresentation);
+      scalePresentation();
+
+      const updateReveals = (slideEl) => {
+        const reveals = Array.from(slideEl.querySelectorAll('.reveal:not(.step)'));
+        reveals.forEach((el, index) => {
+          setTimeout(() => {
+            el.classList.add('revealed');
+          }, index * 150); // Stagger element entries
+        });
+      };
+
+      const resetReveals = (slideEl) => {
+        const reveals = Array.from(slideEl.querySelectorAll('.reveal'));
+        reveals.forEach(el => el.classList.remove('revealed'));
+      };
+
+      // .step はクリック（→キー等）で1つずつ出す。showAll が true なら全部出た状態にする
+      const getSteps = (slideEl) => Array.from(slideEl.querySelectorAll('.step'));
+
+      const setSteps = (slideEl, showAll) => {
+        getSteps(slideEl).forEach(el => el.classList.toggle('is-shown', showAll));
+      };
+
+      // カウントアップ: .countup の数字を0から数え上げる。instant が true なら最後の数字をすぐ出す
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const runCounts = (root, instant) => {
+        const els = root.matches('.countup') ? [root] : Array.from(root.querySelectorAll('.countup'));
+        els.forEach(el => {
+          if (!el.dataset.final) el.dataset.final = el.textContent.trim();
+          const final = el.dataset.final;
+          const m = final.match(/[\d,]+(\.\d+)?/);
+          const token = {};
+          el._countToken = token;
+          if (!m || instant || reduceMotion) { el.textContent = final; return; }
+          if (el.closest('.step:not(.is-shown)')) return; // 出したときに数える
+          const target = parseFloat(m[0].replace(/,/g, ''));
+          const decimals = m[1] ? m[1].length - 1 : 0;
+          const comma = m[0].includes(',');
+          const head = final.slice(0, m.index);
+          const tail = final.slice(m.index + m[0].length);
+          const fmt = (v) => {
+            let s = v.toFixed(decimals);
+            if (comma) s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            return head + s + tail;
+          };
+          const start = performance.now();
+          const dur = 1200;
+          const tick = (now) => {
+            if (el._countToken !== token) return;
+            const t = Math.min((now - start) / dur, 1);
+            el.textContent = fmt(target * (1 - Math.pow(1 - t, 3)));
+            if (t < 1) requestAnimationFrame(tick);
+            else el.textContent = final;
+          };
+          el.textContent = fmt(0);
+          requestAnimationFrame(tick);
+        });
+      };
+
+      // スポットライト: .spot を→キーで1つずつ明るくする。i が -1 なら全部明るい状態から、要素数以上なら全部明るい状態（見終わった）にする
+      const getSpots = (slideEl) => Array.from(slideEl.querySelectorAll('.spot'));
+      const setSpot = (slideEl, i) => {
+        const spots = getSpots(slideEl);
+        if (!spots.length) return;
+        const lit = i >= 0 && i < spots.length;
+        slideEl._spot = lit ? i : (i < 0 ? -1 : spots.length);
+        slideEl.classList.toggle('has-spot', lit);
+        spots.forEach((el, n) => el.classList.toggle('is-spot', lit && n === i));
+      };
+      // dir は 1（次へ）か -1（前へ）。スポットライトを動かしたら true を返す
+      const moveSpot = (slideEl, dir) => {
+        const spots = getSpots(slideEl);
+        if (!spots.length) return false;
+        const cur = slideEl._spot === undefined ? -1 : slideEl._spot;
+        if (dir > 0 && cur >= spots.length) return false;
+        if (dir < 0 && cur < 0) return false;
+        setSpot(slideEl, cur + dir);
+        return true;
+      };
+
+      document.addEventListener('click', (e) => {
+        const spot = e.target.closest('.spot');
+        if (!spot || e.target.closest('[data-drill]')) return;
+        const slideEl = spot.closest('.slide');
+        const i = getSpots(slideEl).indexOf(spot);
+        setSpot(slideEl, slideEl._spot === i ? getSpots(slideEl).length : i); // もう一度押したら全部明るく戻す
+      });
+
+      // クリックで深掘り: data-drill="パネルのid" を押すと、同じスライドの .drill-panel が開く
+      const closeDrill = (slideEl) => {
+        slideEl.classList.remove('has-drill-open');
+        slideEl.querySelectorAll('.drill-panel.is-open').forEach(p => p.classList.remove('is-open'));
+        slideEl.querySelectorAll('.is-drill-active').forEach(t => t.classList.remove('is-drill-active'));
+      };
+
+      const openDrill = (trigger) => {
+        const slideEl = trigger.closest('.slide');
+        const panel = slideEl.querySelector('#' + CSS.escape(trigger.dataset.drill));
+        if (!panel) return;
+        const wasActive = trigger.classList.contains('is-drill-active');
+        closeDrill(slideEl);
+        if (wasActive) return; // もう一度押したら閉じるだけ
+
+        // 押した要素がスライドの右半分にあれば、パネルは左から出す（押した要素を隠さない）
+        const t = trigger.getBoundingClientRect();
+        const s = slideEl.getBoundingClientRect();
+        panel.style.transition = 'none';
+        panel.classList.toggle('is-left', t.left + t.width / 2 > s.left + s.width / 2);
+        void panel.offsetWidth;
+        panel.style.transition = '';
+
+        panel.classList.add('is-open');
+        trigger.classList.add('is-drill-active');
+        slideEl.classList.add('has-drill-open');
+      };
+
+      document.querySelectorAll('[data-drill]').forEach(t => {
+        t.setAttribute('role', 'button');
+        t.setAttribute('tabindex', '0');
+        t.setAttribute('aria-controls', t.dataset.drill);
+      });
+
+      document.querySelectorAll('.drill-panel').forEach(panel => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'drill-close';
+        btn.setAttribute('aria-label', '閉じる');
+        btn.textContent = '×';
+        panel.prepend(btn);
+      });
+
+      document.addEventListener('click', (e) => {
+        const trigger = e.target.closest('[data-drill]');
+        if (trigger) {
+          openDrill(trigger);
+        } else if (e.target.closest('.drill-close') || !e.target.closest('.drill-panel, #nav-controls')) {
+          closeDrill(slides[currentIndex]);
+        }
+      });
+
+      const goToSlide = (index, skipHistory, showAllSteps) => {
+        if (index < 0 || index >= slides.length) return;
+
+        closeDrill(slides[currentIndex]);
+        resetReveals(slides[currentIndex]);
+        slides[currentIndex].classList.remove('active');
+
+        currentIndex = index;
+
+        setSteps(slides[currentIndex], !!showAllSteps);
+        setSpot(slides[currentIndex], showAllSteps ? Infinity : -1);
+        slides[currentIndex].classList.add('active');
+        updateReveals(slides[currentIndex]);
+        runCounts(slides[currentIndex], !!showAllSteps);
+
+        // UI state updates
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === slides.length - 1;
+
+        const pageNum = currentIndex + 1;
+        pageIndicator.textContent = `${pageNum} / ${slides.length}`;
+        progressBarFill.style.width = `${(pageNum / slides.length) * 100}%`;
+        tocSelect.value = slides[currentIndex].id;
+
+        // 更新・リロードしても最後に見ていたスライドに戻れるよう、URLハッシュに現在地を保存する
+        if (!skipHistory) {
+          history.replaceState(null, '', '#' + slides[currentIndex].id);
+        }
+        // URLのハッシュを消して開き直すビューア（プレビュー画面の自動更新など）向けに、ブラウザにも現在地を残す
+        if (isLocalPreview) try { localStorage.setItem('slide-pos:' + location.pathname, slides[currentIndex].id); } catch (e) {}
+      };
+
+      // 次へ: 隠れている .step があれば1つ出す。なければ次のスライドへ
+      const next = () => {
+        if (slides[currentIndex].classList.contains('has-drill-open')) {
+          closeDrill(slides[currentIndex]); // 詳細を開いているときは、まず閉じる
+          return;
+        }
+        if (moveSpot(slides[currentIndex], 1)) return;
+        const hidden = getSteps(slides[currentIndex]).find(el => !el.classList.contains('is-shown'));
+        if (hidden) {
+          hidden.classList.add('is-shown');
+          runCounts(hidden, false);
+        } else if (currentIndex < slides.length - 1) {
+          goToSlide(currentIndex + 1);
+        }
+      };
+
+      // 前へ: 出ている .step があれば最後の1つを隠す。なければ前のスライドを全部出た状態で表示
+      const prev = () => {
+        if (slides[currentIndex].classList.contains('has-drill-open')) {
+          closeDrill(slides[currentIndex]);
+          return;
+        }
+        if (moveSpot(slides[currentIndex], -1)) return;
+        const shown = getSteps(slides[currentIndex]).filter(el => el.classList.contains('is-shown'));
+        if (shown.length) {
+          shown[shown.length - 1].classList.remove('is-shown');
+        } else if (currentIndex > 0) {
+          goToSlide(currentIndex - 1, false, true);
+        }
+      };
+
+      prevBtn.addEventListener('click', prev);
+      nextBtn.addEventListener('click', next);
+
+      tocSelect.addEventListener('change', (e) => {
+        const targetId = e.target.value;
+        const targetIndex = slides.findIndex(s => s.id === targetId);
+        if (targetIndex !== -1) goToSlide(targetIndex);
+      });
+
+      // Keyboard Controls
+      document.addEventListener('keydown', (e) => {
+        // 目次やアクセント色の入力中はページを送らない
+        if (e.target.closest && e.target.closest('input, select, textarea')) return;
+
+        if (e.key === 'Escape') {
+          closeDrill(slides[currentIndex]);
+          return;
+        }
+        if (e.key === 'Enter' && e.target.closest && e.target.closest('[data-drill]')) {
+          openDrill(e.target.closest('[data-drill]'));
+          return;
+        }
+
+        // PageDown / PageUp はプレゼン用クリッカーが送るキー
+        if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+          e.preventDefault();
+          next();
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          prev();
+        }
+      });
+
+      // 初期表示: URLハッシュに前回のスライドIDが残っていれば、そこから再開する
+      let savedId = window.location.hash.replace('#', '');
+      if (!savedId && isLocalPreview) { try { savedId = localStorage.getItem('slide-pos:' + location.pathname) || ''; } catch (e) {} }
+      const restoreIndex = slides.findIndex(s => s.id === savedId);
+      if (restoreIndex > 0) {
+        slides[0].classList.remove('active');
+        goToSlide(restoreIndex, true, true);
+      } else {
+        setTimeout(() => { updateReveals(slides[0]); runCounts(slides[0], false); }, 300);
+      }
+    })();
+  </script>
+
+</body>
+
+</html>
+
