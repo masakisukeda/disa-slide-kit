@@ -106,6 +106,8 @@
       z-index: 1;
       overflow: hidden;
     }
+    /* 本文のリンクは文字と同じ色で、細い下線だけ付ける。:where() で詳細度を0にし、クラスで見た目を決めたリンク（ボタンなど）には効かせない（2026-12-09 すけさん） */
+    :where(.slide) a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
     .slide.active { opacity: 1; pointer-events: auto; visibility: visible; z-index: 2; }
 
     /* 面は2種類。紙の面（ふつう）と、インクを敷いた面（強調・区切り） */
