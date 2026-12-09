@@ -1020,6 +1020,10 @@
     [data-drill]::after { content: '+'; position: absolute; top: 0; right: 0; font-family: 'Inter', sans-serif; font-size: var(--fs-title-slide); font-weight: 900; line-height: 1; }
     [data-drill]:hover, [data-drill]:focus-visible, [data-drill].is-drill-active { outline: 3px solid currentColor; outline-offset: 6px; }
     .slide.has-drill-open [data-drill]:not(.is-drill-active) { opacity: 0.35; }
+    /* 表の行（.poster-rows）に付けるとき。「+」は文のすぐ右に小さく置き、枠は1pxにして上下の行にかけない */
+    .poster-rows [data-drill] { justify-self: start; padding-right: 24px; }
+    .poster-rows [data-drill]::after { top: 50%; transform: translateY(-50%); font-size: var(--fs-subtitle); }
+    .poster-rows [data-drill]:hover, .poster-rows [data-drill]:focus-visible, .poster-rows [data-drill].is-drill-active { outline-width: 1px; outline-offset: 2px; }
     .drill-panel {
       position: absolute; top: 0; right: 0; bottom: 0; width: 440px; z-index: 20;
       padding: 56px 40px 40px; background: var(--paper); color: var(--duo);
@@ -2458,7 +2462,7 @@
           </ul>
           <p>成果物：運用マニュアル、1か月後の振り返り</p>
         </aside>
-        <div class="pattern-note"><strong>使いどころ:</strong> 商談・研修・会議で、全体の流れを見せたあと、聞かれた工程の中身をページを移らずに開いて答える。<strong>作り方:</strong> 押せる要素に <code>data-drill="パネルのid"</code> を付け、同じ <code>.slide</code> の中に <code>aside.drill-panel</code> を置く。パネルは紙の色に3pxの罫。矢印でつなぐ列では、列の中の <code>div</code> に付ける。<strong>注意:</strong> パネルの中身はPDF・印刷に出ない。箇条書きは3〜4行まで。</div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 商談・研修・会議で、全体の流れを見せたあと、聞かれた工程の中身をページを移らずに開いて答える。<strong>作り方:</strong> 押せる要素に <code>data-drill="パネルのid"</code> を付け、同じ <code>.slide</code> の中に <code>aside.drill-panel</code> を置く。パネルは紙の色に3pxの罫。矢印でつなぐ列では、列の中の <code>div</code> に付ける。表の行（<code>.poster-rows</code>）では、行の中身の <code>span</code> に付ける。「+」は文のすぐ右に小さく出て、枠は1pxになる。<strong>注意:</strong> パネルの中身はPDF・印刷に出ない。箇条書きは3〜4行まで。</div>
         <div class="poster-foot">
           <span class="slide-page-number">29 / 56</span>
           <span>PATTERN B CATALOG</span>
