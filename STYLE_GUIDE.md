@@ -362,6 +362,23 @@ AIツール／エディタ内蔵のPDF書き出し機能を使うと、**1枚目
   <meta name="robots" content="noindex,nofollow">
   <meta name="googlebot" content="noindex,nofollow">
   ```
+- **OGP（URLを共有したときのプレビュー）**:
+  URLで共有するスライドには、必ずOGPを入れます。noindex でも、Slack・Chatwork・LINE・X にURLを貼ればプレビューが出るためです。画像を入れないと、プレビューが文字だけになり、資料に見えません。
+  - 画像は表紙（1枚目）を撮った `og.jpg`（1200×630）を、スライドと同じフォルダに置きます。下のナビを消して 1600×900 で撮り、1200×675 に縮めて上下を切ります
+  - `og:image` と `og:url` は `https://` から始まる絶対URLで書きます（相対パスではプレビューに出ません）
+  - 表紙を変えたら撮り直し、`og.jpg?v=2` のように `?v=` を上げます（Slack などは古い画像を覚えているため）
+  - テンプレートの `[公開URL]` を置き換え忘れていないかを、機械チェックの `--final` で確かめます
+  ```html
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="[資料名]">
+  <meta property="og:description" content="[資料の説明]">
+  <meta property="og:url" content="[公開URL]/">
+  <meta property="og:image" content="[公開URL]/og.jpg?v=1">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="[公開URL]/og.jpg?v=1">
+  ```
 - **個人情報の取り扱い**:
   スライド内に、先方担当者様の個人情報や機微な社内情報を直接掲載することは原則として避けてください。氏名・住所・顔写真・役職も同様です。
   **クライアントサイドのパスワードゲートは、静的ファイルへの直接URLアクセスを防げません。**（顔写真などの素材は、ゲートの裏側にあってもURLを直接叩けば取得できます。ゲートがあるから安全、とは考えないでください）
