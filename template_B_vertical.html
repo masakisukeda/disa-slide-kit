@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[タイトル]</title>
+<!--
+  パターンBの縦版テンプレート（2026-12-16 追加）
+  横のスライド（template_B.html）ではなく、上から下へスクロールして読む1ページ。
+  レポート・振り返り・ボードなど、画面共有やスマホで読む資料に使う。
+
+  使い方
+  1. このファイルを案件フォルダにコピーし、[ ] の文を差し替える
+  2. 紙の色は <body> の data-accent に1色だけ書く（明るい色にする）。インクの色はスクリプトが自動で作る
+  3. 使わない段（section）は丸ごと消す。同じ段を増やすときは section ごとコピーする
+  4. ロゴの読み込み先（./logo.svg）は、置いた場所に合わせて直す。個人の資料ならロゴの span ごと消す
+
+  段の種類（上から）
+  表紙 / 3列 / 主役の数字（インクの面） / 3つの判定 / 年表の表（濃淡3段） / 判定の表 / これから（インクの面） / フッター
+  ルールは template_B.html と同じ：色は紙とインクの2つだけ、カードは使わず罫で区切る、英字は Inter 900 の大文字。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  /* 色は紙（--paper）とインク（--duo）の2つだけ。濃淡はインクの透明度で付ける。
+     値は下のスクリプトが body の data-accent から上書きする */
+  :root{
+    --paper:#d9ccff; --paper-rgb:217,204,255;
+    --duo:#2b1766;   --duo-rgb:43,23,102;
+    --rule:3px solid var(--duo);
+    --hair:1px solid rgba(var(--duo-rgb),.35);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--duo);
+    font-family:'Inter','Noto Sans JP','Hiragino Sans',sans-serif;line-height:1.7;font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 56px}
+  section{padding:56px 0}
+  .ink{background:var(--duo);color:var(--paper)}
+  .ink .hd{border-color:var(--paper)}
+
+  /* 段の見出し：左に英字の名前、右に小さな区分 */
+  .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:var(--rule);padding-bottom:10px;margin-bottom:32px}
+  .hd .name{font-family:'Inter',sans-serif;font-weight:900;font-size:30px;letter-spacing:-.035em;line-height:1}
+  .hd .tag{font-family:'Inter',sans-serif;font-weight:900;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+
+  /* 文字の段 */
+  .poster{font-family:'Inter',sans-serif;font-weight:900;font-size:clamp(64px,11vw,150px);letter-spacing:-.055em;line-height:.84;margin:0;text-transform:uppercase}
+  .jp-big{font-family:'Noto Sans JP',sans-serif;font-weight:900;font-size:clamp(34px,5vw,60px);letter-spacing:-.04em;line-height:1.15;margin:0}
+  .jp-mid{font-family:'Noto Sans JP',sans-serif;font-weight:900;font-size:24px;letter-spacing:-.02em;line-height:1.35;margin:0 0 8px}
+  .label{font-size:11px;font-weight:700;letter-spacing:.08em;opacity:.8;margin:0 0 4px}
+  .sub{font-size:15px;font-weight:700;margin:16px 0 0}
+  .note{font-size:12px;opacity:.75;margin:14px 0 0}
+  p{margin:0}
+
+  /* ロゴ：表紙にだけ、文字だけをインクの色で置く（template_B.html と同じ方法） */
+  .logo-box img{height:34px;filter:url(#logo-duo);display:block}
+  .logo-filters{position:absolute;width:0;height:0;overflow:hidden}
+  .logo-filters #logo-duo feFlood{flood-color:var(--duo)}
+
+  /* 表紙 */
+  .cover{padding-top:48px;padding-bottom:40px}
+  .cover .poster{margin-top:28px}
+  .cover .meta{display:flex;justify-content:space-between;align-items:flex-end;border-top:var(--rule);margin-top:36px;padding-top:12px;gap:24px;flex-wrap:wrap}
+
+  /* 列：罫線だけで区切る */
+  .cols{display:grid;gap:0;border-top:var(--rule)}
+  .cols.c3{grid-template-columns:repeat(3,1fr)}
+  .cols.c2{grid-template-columns:repeat(2,1fr)}
+  .cols > div{padding:18px 24px 18px 0}
+  .cols > div + div{border-left:var(--hair);padding-left:24px}
+  .ink .cols{border-color:var(--paper)}
+  .ink .cols > div + div{border-left:1px solid rgba(var(--paper-rgb),.4)}
+  .num{font-family:'Inter',sans-serif;font-weight:900;font-size:52px;letter-spacing:-.05em;line-height:1;margin:0 0 8px}
+
+  /* 主役の数字（1ページに1つ） */
+  .stat{display:grid;grid-template-columns:auto 1fr;gap:48px;align-items:center}
+  .stat .big{font-family:'Inter',sans-serif;font-weight:900;font-size:clamp(120px,20vw,260px);letter-spacing:-.06em;line-height:.8}
+  .stat .big small{font-size:.35em;letter-spacing:-.02em}
+
+  /* 年表の表：列×行のマス。濃淡3段（.g 濃い／.m 薄い／.b 塗らずに×）と .x（話に出ていない） */
+  table{width:100%;border-collapse:collapse}
+  .grid{border-top:var(--rule);border-bottom:var(--rule);table-layout:fixed}
+  .grid th{font-family:'Noto Sans JP',sans-serif;font-weight:900;font-size:14px;text-align:left;padding:10px 6px 8px;border-bottom:var(--rule);vertical-align:bottom}
+  .grid th small{display:block;font-weight:700;font-size:10px;opacity:.75}
+  .grid th.em{background:rgba(var(--duo-rgb),.14)}
+  .grid td{font-size:11.5px;line-height:1.45;padding:7px 6px;height:76px;vertical-align:top;border-bottom:var(--hair);border-left:var(--hair)}
+  .grid td:first-child{border-left:none}
+  .grid td .y{display:block;font-family:'Inter',sans-serif;font-weight:900;font-size:16px;letter-spacing:-.03em;line-height:1.1;margin-bottom:3px}
+  .g{background:var(--duo);color:var(--paper)}
+  .m{background:rgba(var(--duo-rgb),.28)}
+  .b{background:transparent}
+  .b .y::after{content:" ×";font-size:13px}
+  .x{color:rgba(var(--duo-rgb),.45)}
+  .now{outline:3px solid var(--duo);outline-offset:-3px;font-weight:700}
+  .legend{display:flex;gap:22px;font-size:12px;font-weight:700;margin-top:12px;flex-wrap:wrap}
+  .legend i{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;border:1px solid var(--duo)}
+  .legend .lg-g{background:var(--duo)}
+  .legend .lg-m{background:rgba(var(--duo-rgb),.28)}
+
+  /* 判定の表：強調したい行に .hit */
+  .judge{border-top:var(--rule);border-bottom:var(--rule)}
+  .judge th{text-align:left;font-size:11px;letter-spacing:.08em;padding:10px 8px;border-bottom:var(--rule)}
+  .judge td{padding:11px 8px;border-bottom:var(--hair);vertical-align:top;font-size:13px}
+  .judge td:first-child{font-family:'Noto Sans JP',sans-serif;font-weight:900;font-size:17px;white-space:nowrap}
+  .judge td:last-child{font-weight:900;white-space:nowrap}
+  .judge tr.hit td{background:rgba(var(--duo-rgb),.12)}
+
+  footer{display:flex;justify-content:space-between;font-size:10px;font-weight:700;letter-spacing:.08em;padding:18px 0 28px;border-top:var(--rule)}
+
+  /* スマホ：列は縦に積み、年表の表だけ横にスクロールさせる */
+  @media (max-width:820px){
+    .wrap{padding:0 22px}
+    .cols.c3,.cols.c2,.stat{grid-template-columns:1fr}
+    .cols > div + div{border-left:none;border-top:var(--hair);padding-left:0}
+    .ink .cols > div + div{border-top:1px solid rgba(var(--paper-rgb),.4)}
+    .gridbox{overflow-x:auto}
+    .grid{min-width:880px}
+  }
+  @media print{
+    section{break-inside:avoid}
+    body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body data-accent="#d9ccff">
+
+<svg class="logo-filters" aria-hidden="true" focusable="false">
+  <filter id="logo-duo" color-interpolation-filters="sRGB"><feFlood/><feComposite in2="SourceAlpha" operator="in"/></filter>
+</svg>
+
+<!-- 表紙：英字の特大タイトル＋和文のタイトル -->
+<section class="cover">
+  <div class="wrap">
+    <div class="hd"><span class="logo-box"><img src="./logo.svg" alt="ロゴ"></span><span class="tag">[Category]</span></div>
+    <p class="poster">[English<br>Title]</p>
+    <div class="meta">
+      <div>
+        <p class="jp-big">[和文のタイトル]</p>
+        <p class="sub">[このページで何をまとめたかを1文で書く。]</p>
+      </div>
+      <p class="label">[2026.12.16]</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3列：前提や基本情報を3つ並べる -->
+<section>
+  <div class="wrap">
+    <div class="hd"><span class="name">[PROFILE]</span><span class="tag">[Basics]</span></div>
+    <div class="cols c3">
+      <div><p class="label">[ラベル]</p><p class="jp-mid">[見出し]</p><p>[本文は2行まで]</p></div>
+      <div><p class="label">[ラベル]</p><p class="jp-mid">[見出し]</p><p>[本文は2行まで]</p></div>
+      <div><p class="label">[ラベル]</p><p class="jp-mid">[見出し]</p><p>[本文は2行まで]</p></div>
+    </div>
+    <p class="note">[補足・前提があれば1文]</p>
+  </div>
+</section>
+
+<!-- 主役の数字（インクの面）：結論を数字1つと文1つで見せる -->
+<section class="ink">
+  <div class="wrap">
+    <div class="hd"><span class="name">RESULT</span><span class="tag">Conclusion</span></div>
+    <div class="stat">
+      <div class="big">3<small>/3</small></div>
+      <div>
+        <p class="label">[数字の説明]</p>
+        <p class="jp-big">[結論の文を、<br>2行までで。]</p>
+        <p class="sub">[根拠を1行で並べる]</p>
+        <p class="note">[補足]</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3つの判定：合う・半々・外れ／良い・中間・悪い など -->
+<section>
+  <div class="wrap">
+    <div class="hd"><span class="name">CHECK</span><span class="tag">[Hit or miss]</span></div>
+    <div class="cols c3">
+      <div><p class="num">HIT</p><p class="jp-mid">[見出し]</p><p>[根拠を2行まで]</p></div>
+      <div><p class="num">HALF</p><p class="jp-mid">[見出し]</p><p>[根拠を2行まで]</p></div>
+      <div><p class="num">MISS</p><p class="jp-mid">[見出し]</p><p>[根拠を2行まで]</p></div>
+    </div>
+    <p class="note">[判定のしかた・出典]</p>
+  </div>
+</section>
+
+<!-- 年表の表：列（分類）×行（周期・期間）。マスは .g / .m / .b / .x、今の位置は .now。目立たせたい列の th に .em -->
+<section>
+  <div class="wrap">
+    <div class="hd"><span class="name">TIMELINE</span><span class="tag">[2020–2026]</span></div>
+    <p class="jp-mid">[表の説明を1文で]</p>
+    <div class="gridbox">
+    <table class="grid">
+      <tr><th>[列1]<small>[説明]</small></th><th>[列2]<small>[説明]</small></th><th class="em">[列3]<small>[説明]</small></th><th>[列4]<small>[説明]</small></th></tr>
+      <tr>
+        <td class="g"><span class="y">2020</span>[出来事]</td><td class="m"><span class="y">2021</span>[出来事]</td><td class="b"><span class="y">2022</span>[出来事]</td><td class="x"><span class="y">2023</span>[未記入]</td>
+      </tr>
+      <tr>
+        <td class="b now"><span class="y">2024</span>[今の位置]</td><td class="x"><span class="y">2025</span></td><td class="x"><span class="y">2026</span></td><td></td>
+      </tr>
+    </table>
+    </div>
+    <div class="legend">
+      <span><i class="lg-g"></i>[濃い＝良い]</span>
+      <span><i class="lg-m"></i>[薄い＝中間]</span>
+      <span><i></i>[塗らない＝悪い（×）]</span>
+      <span style="opacity:.55">[薄い文字：記録なし]</span>
+    </div>
+    <p class="note">[注記]</p>
+  </div>
+</section>
+
+<!-- 判定の表：項目ごとに中身と判定を並べる。強調する行に .hit -->
+<section>
+  <div class="wrap">
+    <div class="hd"><span class="name">[DETAIL]</span><span class="tag">[By item]</span></div>
+    <table class="judge">
+      <tr><th>項目</th><th>[基準]</th><th>[実際]</th><th>判定</th></tr>
+      <tr><td>[項目]</td><td>[基準]</td><td>[実際]</td><td>[判定]</td></tr>
+      <tr class="hit"><td>[項目]</td><td>[基準]</td><td>[実際]</td><td>[判定]</td></tr>
+      <tr><td>[項目]</td><td>[基準]</td><td>[実際]</td><td>[判定]</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- これから（インクの面）：時期ごとに3つ並べる -->
+<section class="ink">
+  <div class="wrap">
+    <div class="hd"><span class="name">NEXT</span><span class="tag">[2026–2030]</span></div>
+    <div class="cols c3">
+      <div><p class="num">[2026]</p><p class="jp-mid">[見出し]</p><p>[本文は2行まで]</p></div>
+      <div><p class="num">[2027]</p><p class="jp-mid">[見出し]</p><p>[本文は2行まで]</p></div>
+      <div><p class="num">[2030]</p><p class="jp-mid">[見出し]</p><p>[本文は2行まで]</p></div>
+    </div>
+    <p class="note">[補足]</p>
+  </div>
+</section>
+
+<div class="wrap"><footer><span>[タイトル] / DiSA</span><span>[2026.12]</span></footer></div>
+
+<!-- 紙の色とインクの色の自動生成（template_B.html と同じ計算）
+     body の data-accent を紙の色にし、同じ色相で暗くした色をインクの色にする -->
+<script>
+  (function () {
+    function lum(c) {
+      var a = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+    }
+    function ratio(x, y) { var a = lum(x), b = lum(y); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }
+    function toHsl(c) {
+      var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, hh = 0, s = 0, l = (mx + mn) / 2;
+      if (d) {
+        s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        hh = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        hh /= 6;
+      }
+      return [hh, s, l];
+    }
+    function toRgb(hsl) {
+      var hh = hsl[0], s = hsl[1], l = hsl[2];
+      if (!s) { var v = Math.round(l * 255); return [v, v, v]; }
+      var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+      function ch(t) {
+        if (t < 0) t += 1; if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      }
+      return [ch(hh + 1 / 3), ch(hh), ch(hh - 1 / 3)].map(function (v) { return Math.round(v * 255); });
+    }
+    function hex(c) { return '#' + c.map(function (v) { return ('0' + Math.max(0, Math.min(255, v)).toString(16)).slice(-2); }).join(''); }
+
+    var raw = document.body.getAttribute('data-accent');
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(raw || '').trim());
+    if (!m) { console.warn('[パターンB] data-accent のカラーコードが不正です:', raw); return; }
+    var h = m[1];
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var paper = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    var target = Math.max(4.5, Math.min(8, 4.5 + (lum(paper) - 0.25) * 10));
+    var hsl = toHsl(paper), duo = [0, 0, 0];
+    for (var i = 0; i <= 100; i++) {
+      var l = hsl[2] - i / 100;
+      if (l < 0) break;
+      var cand = toRgb([hsl[0], hsl[1], l]);
+      if (ratio(cand, paper) >= target) { duo = cand; break; }
+    }
+    if (lum(paper) < 0.2) console.warn('[パターンB] 紙の色が暗すぎます。明るい色にしてください:', hex(paper));
+    var st = document.documentElement.style;
+    st.setProperty('--paper', hex(paper)); st.setProperty('--paper-rgb', paper.join(','));
+    st.setProperty('--duo', hex(duo));     st.setProperty('--duo-rgb', duo.join(','));
+  })();
+</script>
+</body>
+</html>
