@@ -12,9 +12,8 @@
   使い方
   1. このファイルを案件フォルダの artifact/ などにコピーして index.html にし、[ ] の文を差し替える
   2. 同じフォルダに次のファイルを置く
-       video.mp4     説明動画
+       video.mp4     説明動画。字幕は動画に焼き込んでおく（ページで重ねると全画面で消えるため）
        poster.jpg    動画の表紙画像（動画の3秒目あたりを1200px幅で書き出す）
-       captions.vtt  字幕（動画の .srt を WebVTT に変える。要らなければ <track> を消す）
        slide/        スライドのフォルダ一式（index.html と画像）
   3. 紙の色は <body> の data-accent に1色だけ書く。スライドの data-accent と同じ色にすると、
      ページ・スライド・動画の色がそろう。スライドの色を変えたら動画も撮り直す
@@ -66,15 +65,6 @@
   .open:hover{background:var(--duo);color:var(--paper)}
   .open:focus-visible{outline:3px solid var(--duo);outline-offset:3px}
 
-  .vbox{position:relative}
-  .cap{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);max-width:88%;margin:0;padding:.35em .8em;
-    background:rgba(0,0,0,.62);color:#fff;border-radius:4px;pointer-events:none;text-align:center;
-    font-family:'Inter','Noto Sans JP',sans-serif;font-weight:700;font-size:clamp(12px,1.5vw,17px);line-height:1.5;white-space:pre-line}
-  .cap:empty{display:none}
-  .capbtn{min-height:44px;margin-top:14px;padding:0 18px;border:2px solid var(--paper);background:transparent;color:var(--paper);
-    font-family:'Inter',sans-serif;font-weight:900;font-size:12px;letter-spacing:.12em;cursor:pointer}
-  .capbtn[aria-pressed=true]{background:var(--paper);color:var(--duo)}
-  .capbtn:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
 
   footer{display:flex;justify-content:space-between;gap:12px;font-size:10px;font-weight:700;letter-spacing:.08em;padding:18px 0 28px;border-top:var(--rule)}
 
@@ -109,14 +99,9 @@
 <section class="ink">
   <div class="wrap">
     <div class="hd"><span class="name">MOVIE</span><span class="tag">[4 min]</span></div>
-    <div class="vbox">
     <video controls preload="metadata" playsinline poster="poster.jpg">
       <source src="video.mp4" type="video/mp4">
-      <track kind="subtitles" src="captions.vtt" srclang="ja" label="日本語">
     </video>
-    <p class="cap" id="cap"></p>
-    </div>
-    <button class="capbtn" id="capbtn" type="button" aria-pressed="true">字幕 ON</button>
   </div>
 </section>
 
@@ -131,28 +116,6 @@
 </section>
 
 <div class="wrap"><footer><span>[タイトル]</span><span>[2026.12]</span></footer></div>
-
-<!-- 字幕：ブラウザ標準の字幕は使わず、動画の下の欄に型の書体と色で出す -->
-<script>
-  {
-    const v = document.querySelector('video'), c = document.getElementById('cap'), b = document.getElementById('capbtn');
-    const t = v && v.textTracks[0];
-    let on = true;
-    function show() {
-      if (!t) return;
-      if (t.mode !== 'hidden') t.mode = 'hidden';
-      const q = t.activeCues;
-      c.textContent = on && q && q.length ? q[0].text : '';
-    }
-    if (t) { t.mode = 'hidden'; t.addEventListener('cuechange', show); v.textTracks.addEventListener('change', show); }
-    b.addEventListener('click', () => {
-      on = !on;
-      b.setAttribute('aria-pressed', on);
-      b.textContent = on ? '字幕 ON' : '字幕 OFF';
-      show();
-    });
-  }
-</script>
 
 <!-- 紙の色とインクの色の自動生成（template_B_vertical.html と同じ計算） -->
 <script>
