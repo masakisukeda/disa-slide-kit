@@ -19,6 +19,7 @@
      ページ・スライド・動画の色がそろう。スライドの色を変えたら動画も撮り直す
   4. ロゴの読み込み先（./logo.svg）は置いた場所に合わせて直す。要らなければ span ごと消す
   5. 外側の地を白や黒にしない。真っ赤など濃い紙も避け、明るい色にする（スライドより目立たせない）
+  6. 表紙の特大の英字は「何のページか」にし、スライドの表紙の英字は右上の小さな英字にする（同じ英字を3回並べない）
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,11 +96,12 @@
   <filter id="logo-duo" color-interpolation-filters="sRGB"><feFlood/><feComposite in2="SourceAlpha" operator="in"/></filter>
 </svg>
 
-<!-- 表紙：英字の特大タイトル＋和文のタイトル。スライドの表紙と同じ言葉にする -->
+<!-- 表紙：特大の英字は「何のページか」（WEBINAR PLAN・SERVICE GUIDE など）。スライドの表紙の英字（テーマ）は右上の小さな英字に回す。
+     動画とスライドの表紙に同じ英字が出るので、外側でまで大きく繰り返さない。和文のタイトルはスライドの表紙と同じ -->
 <section class="cover">
   <div class="wrap">
-    <div class="hd"><span class="logo-box"><img src="./logo.svg" alt="[ロゴ]"></span><span class="tag">[Category]</span></div>
-    <p class="poster">[English<br>Title]</p>
+    <div class="hd"><span class="logo-box"><img src="./logo.svg" alt="[ロゴ]"></span><span class="tag">[Theme（スライドの表紙の英字）]</span></div>
+    <p class="poster">[Webinar<br>Plan]</p>
     <div class="meta">
       <div>
         <p class="jp-big">[和文のタイトル]</p>
