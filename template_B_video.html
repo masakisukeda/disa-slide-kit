@@ -61,6 +61,14 @@
   @keyframes ch-in{to{transform:none;opacity:1}}
   .play .poster .ch.hop{animation:ch-hop .5s cubic-bezier(.3,1.6,.5,1) both}
   @keyframes ch-hop{0%{transform:none}35%{transform:translateY(-14%) rotate(-4deg)}100%{transform:none}}
+  /* ロゴの動き：サイトのサービス資料の表紙と同じ。48枚の破片が集まって組み上がる。ロゴを押すともう一度 */
+  .cover .logo-box{position:relative;display:inline-block;cursor:pointer}
+  .cover .logo-box .piece{position:absolute;left:0;top:0;pointer-events:none;opacity:0}
+  .play .cover .logo-box > img:not(.piece){opacity:0;animation:logo-in .12s 1.9s forwards}
+  .play .cover .logo-box .piece{animation:assemble 1.7s linear var(--delay) both,piece-out 1ms 2s forwards}
+  @keyframes assemble{0%{opacity:0;transform:translate(var(--x),var(--y)) rotateX(50deg) rotate(var(--r)) scale(1.6)}12%{opacity:.85}52%{opacity:.85;transform:translate(calc(var(--x) * .15),calc(var(--y) * .15)) rotate(0deg) scale(.45);animation-timing-function:cubic-bezier(.2,.6,.25,1)}100%{opacity:1;transform:none}}
+  @keyframes logo-in{to{opacity:1}}
+  @keyframes piece-out{to{visibility:hidden}}
   .cover{padding-top:48px;padding-bottom:40px}
   .cover .poster{margin-top:28px}
   .cover .meta{display:flex;justify-content:space-between;align-items:flex-end;border-top:var(--rule);margin-top:36px;padding-top:12px;gap:24px;flex-wrap:wrap}
@@ -124,7 +132,7 @@
 
 <div class="wrap"><footer><span>[タイトル]</span><span>[2026.12]</span></footer></div>
 
-<!-- 表紙の英字を1文字ずつに分ける（サイトのサービス資料の表紙と同じ処理） -->
+<!-- 表紙の動き：ロゴの破片が集まる・英字が1文字ずつ出る（サイトのサービス資料の表紙と同じ処理） -->
 <script>
   (function () {
     const title = document.querySelector('.cover .poster');
@@ -133,7 +141,23 @@
     const lines = title.innerHTML.split(/<br\s*\/?>/i).map(t => t.trim());
     title.setAttribute('aria-label', lines.join(' '));
     title.innerHTML = lines.map(t => '<span class="ln" aria-hidden="true">' + t.split('').map(c => c === ' ' ? ' ' : '<span class="ch" style="--i:' + (n++) + '">' + c + '</span>').join('') + '</span>').join('');
-    document.documentElement.classList.add('play');
+    const root = document.documentElement;
+    root.classList.add('play');
+    // ロゴを48枚の三角の破片に切り、散らした位置から集める（サイトのサービス資料の表紙と同じ計算）
+    const box = document.querySelector('.cover .logo-box'), logo = box && box.querySelector('img');
+    if (logo) {
+      for (let i = 0; i < 48; i++) {
+        const piece = document.createElement('img');
+        piece.src = logo.getAttribute('src'); piece.alt = ''; piece.className = 'piece';
+        piece.setAttribute('aria-hidden', 'true');
+        const cell = Math.floor(i / 2), x = cell % 8 * 12.5, y = Math.floor(cell / 8) * 100 / 3;
+        const right = x + 12.5, bottom = y + 100 / 3, angle = i * 2.39996, radius = 280 + (i % 7) * 50;
+        const tri = i % 2 ? `${right}% ${y}%,${right}% ${bottom}%,${x}% ${bottom}%` : `${x}% ${y}%,${right}% ${y}%,${x}% ${bottom}%`;
+        piece.style.cssText = `--x:${Math.cos(angle) * radius * 1.6}px;--y:${Math.sin(angle) * radius}px;--r:${i * 43}deg;--delay:${i % 7 * 40}ms;clip-path:polygon(${tri})`;
+        box.append(piece);
+      }
+      box.addEventListener('click', () => { root.classList.remove('play'); void root.offsetWidth; root.classList.add('play'); });
+    }
     title.addEventListener('mouseover', (e) => {
       const c = e.target.closest('.ch');
       if (!c || c.classList.contains('hop') || getComputedStyle(c).opacity < 1) return;
