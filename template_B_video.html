@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[タイトル]</title>
+<!--
+  パターンBの縦版で、説明動画とスライドを1ページにまとめるテンプレート（2026-12-17 追加）
+  スライドを声つきの動画にしたあと、動画とスライドを一緒に渡すページに使う。
+  template_B_vertical.html と同じ見た目で、段は 表紙 / 動画（インクの面） / スライド / フッター の4つ。
+
+  使い方
+  1. このファイルを案件フォルダの artifact/ などにコピーして index.html にし、[ ] の文を差し替える
+  2. 同じフォルダに次のファイルを置く
+       video.mp4     説明動画
+       poster.jpg    動画の表紙画像（動画の3秒目あたりを1200px幅で書き出す）
+       captions.vtt  字幕（動画の .srt を WebVTT に変える。要らなければ <track> を消す）
+       slide/        スライドのフォルダ一式（index.html と画像）
+  3. 紙の色は <body> の data-accent に1色だけ書く。スライドの data-accent と同じ色にすると、
+     ページ・スライド・動画の色がそろう。スライドの色を変えたら動画も撮り直す
+  4. ロゴの読み込み先（./logo.svg）は置いた場所に合わせて直す。要らなければ span ごと消す
+  5. 外側の地を白や黒にしない。真っ赤など濃い紙も避け、明るい色にする（スライドより目立たせない）
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  /* 色は紙（--paper）とインク（--duo）の2つだけ。値は下のスクリプトが body の data-accent から上書きする */
+  :root,:root[data-theme=light],:root[data-theme=dark]{
+    color-scheme:light;
+    --paper:#d9ccff; --paper-rgb:217,204,255;
+    --duo:#2b1766;   --duo-rgb:43,23,102;
+    --rule:3px solid var(--duo);
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--paper);color:var(--duo);
+    font-family:'Inter','Noto Sans JP',sans-serif;line-height:1.7;font-size:15px;overflow-x:clip}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 56px}
+  section{padding:56px 0}
+  .ink{background:var(--duo);color:var(--paper)}
+  .ink .hd{border-color:var(--paper)}
+
+  .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:var(--rule);padding-bottom:10px;margin-bottom:28px}
+  .hd .name{font-family:'Inter',sans-serif;font-weight:900;font-size:30px;letter-spacing:-.035em;line-height:1}
+  .hd .tag{font-family:'Inter',sans-serif;font-weight:900;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+
+  .poster{font-family:'Inter',sans-serif;font-weight:900;font-size:clamp(64px,11vw,150px);letter-spacing:-.055em;line-height:.84;margin:0;text-transform:uppercase}
+  .jp-big{font-family:'Noto Sans JP',sans-serif;font-weight:900;font-size:clamp(30px,4.6vw,56px);letter-spacing:-.04em;line-height:1.15;margin:0}
+  .label{font-size:12px;font-weight:700;letter-spacing:.08em;margin:0}
+  .sub{font-size:15px;font-weight:700;margin:16px 0 0;max-width:70ch}
+  .note{font-size:13px;font-weight:700;margin:14px 0 0}
+  p{margin:0}
+
+  .logo-box img{height:34px;filter:url(#logo-duo);display:block}
+  .logo-filters{position:absolute;width:0;height:0;overflow:hidden}
+  .logo-filters #logo-duo feFlood{flood-color:var(--duo)}
+
+  .cover{padding-top:48px;padding-bottom:40px}
+  .cover .poster{margin-top:28px}
+  .cover .meta{display:flex;justify-content:space-between;align-items:flex-end;border-top:var(--rule);margin-top:36px;padding-top:12px;gap:24px;flex-wrap:wrap}
+
+  video{display:block;width:100%;aspect-ratio:16/9;background:var(--duo);border:3px solid var(--paper)}
+  .deck{position:relative;width:100%;aspect-ratio:16/10;background:var(--duo);border:var(--rule)}
+  .deck iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .open{display:inline-flex;align-items:center;min-height:44px;margin-top:16px;padding:0 18px;border:var(--rule);color:inherit;font-weight:900;text-decoration:none}
+  .open:hover{background:var(--duo);color:var(--paper)}
+  .open:focus-visible{outline:3px solid var(--duo);outline-offset:3px}
+
+  .vbox{position:relative}
+  .cap{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);max-width:88%;margin:0;padding:.35em .8em;
+    background:rgba(0,0,0,.62);color:#fff;border-radius:4px;pointer-events:none;text-align:center;
+    font-family:'Inter','Noto Sans JP',sans-serif;font-weight:700;font-size:clamp(12px,1.5vw,17px);line-height:1.5;white-space:pre-line}
+  .cap:empty{display:none}
+  .capbtn{min-height:44px;margin-top:14px;padding:0 18px;border:2px solid var(--paper);background:transparent;color:var(--paper);
+    font-family:'Inter',sans-serif;font-weight:900;font-size:12px;letter-spacing:.12em;cursor:pointer}
+  .capbtn[aria-pressed=true]{background:var(--paper);color:var(--duo)}
+  .capbtn:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+
+  footer{display:flex;justify-content:space-between;gap:12px;font-size:10px;font-weight:700;letter-spacing:.08em;padding:18px 0 28px;border-top:var(--rule)}
+
+  @media (max-width:820px){
+    .wrap{padding:0 22px}
+    section{padding:40px 0}
+  }
+</style>
+</head>
+<body data-accent="#d9ccff">
+
+<svg class="logo-filters" aria-hidden="true" focusable="false">
+  <filter id="logo-duo" color-interpolation-filters="sRGB"><feFlood/><feComposite in2="SourceAlpha" operator="in"/></filter>
+</svg>
+
+<!-- 表紙：英字の特大タイトル＋和文のタイトル。スライドの表紙と同じ言葉にする -->
+<section class="cover">
+  <div class="wrap">
+    <div class="hd"><span class="logo-box"><img src="./logo.svg" alt="[ロゴ]"></span><span class="tag">[Category]</span></div>
+    <p class="poster">[English<br>Title]</p>
+    <div class="meta">
+      <div>
+        <p class="jp-big">[和文のタイトル]</p>
+        <p class="sub">[何の資料かを1文。続けて「まず◯分ほどの動画で全体の流れをご覧ください。細かい所は下の資料で確かめられます。」]</p>
+      </div>
+      <p class="label">[相手 × 自社 / 2026.12.17 案]</p>
+    </div>
+  </div>
+</section>
+
+<!-- 動画（インクの面） -->
+<section class="ink">
+  <div class="wrap">
+    <div class="hd"><span class="name">MOVIE</span><span class="tag">[4 min]</span></div>
+    <div class="vbox">
+    <video controls preload="metadata" playsinline poster="poster.jpg">
+      <source src="video.mp4" type="video/mp4">
+      <track kind="subtitles" src="captions.vtt" srclang="ja" label="日本語">
+    </video>
+    <p class="cap" id="cap"></p>
+    </div>
+    <button class="capbtn" id="capbtn" type="button" aria-pressed="true">字幕 ON</button>
+  </div>
+</section>
+
+<!-- スライド：ページの中でめくれるように埋め込む -->
+<section>
+  <div class="wrap">
+    <div class="hd"><span class="name">[PLAN]</span><span class="tag">[12 pages]</span></div>
+    <div class="deck"><iframe src="slide/index.html" title="[スライドの名前]"></iframe></div>
+    <p class="note">矢印キーか、下の操作バーでめくれます。</p>
+    <a class="open" href="slide/index.html">[資料]だけを開く</a>
+  </div>
+</section>
+
+<div class="wrap"><footer><span>[タイトル]</span><span>[2026.12]</span></footer></div>
+
+<!-- 字幕：ブラウザ標準の字幕は使わず、動画の下の欄に型の書体と色で出す -->
+<script>
+  {
+    const v = document.querySelector('video'), c = document.getElementById('cap'), b = document.getElementById('capbtn');
+    const t = v && v.textTracks[0];
+    let on = true;
+    function show() {
+      if (!t) return;
+      if (t.mode !== 'hidden') t.mode = 'hidden';
+      const q = t.activeCues;
+      c.textContent = on && q && q.length ? q[0].text : '';
+    }
+    if (t) { t.mode = 'hidden'; t.addEventListener('cuechange', show); v.textTracks.addEventListener('change', show); }
+    b.addEventListener('click', () => {
+      on = !on;
+      b.setAttribute('aria-pressed', on);
+      b.textContent = on ? '字幕 ON' : '字幕 OFF';
+      show();
+    });
+  }
+</script>
+
+<!-- 紙の色とインクの色の自動生成（template_B_vertical.html と同じ計算） -->
+<script>
+  (function () {
+    function lum(c) {
+      var a = c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+      return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+    }
+    function ratio(x, y) { var a = lum(x), b = lum(y); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }
+    function toHsl(c) {
+      var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+      var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, hh = 0, s = 0, l = (mx + mn) / 2;
+      if (d) {
+        s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+        hh = mx === r ? ((g - b) / d + (g < b ? 6 : 0)) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        hh /= 6;
+      }
+      return [hh, s, l];
+    }
+    function toRgb(hsl) {
+      var hh = hsl[0], s = hsl[1], l = hsl[2];
+      if (!s) { var v = Math.round(l * 255); return [v, v, v]; }
+      var q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+      function ch(t) {
+        if (t < 0) t += 1; if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      }
+      return [ch(hh + 1 / 3), ch(hh), ch(hh - 1 / 3)].map(function (v) { return Math.round(v * 255); });
+    }
+    function hex(c) { return '#' + c.map(function (v) { return ('0' + Math.max(0, Math.min(255, v)).toString(16)).slice(-2); }).join(''); }
+
+    var raw = document.body.getAttribute('data-accent');
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(raw || '').trim());
+    if (!m) return;
+    var h = m[1];
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var paper = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    var target = Math.max(4.5, Math.min(8, 4.5 + (lum(paper) - 0.25) * 10));
+    var hsl = toHsl(paper), duo = [0, 0, 0];
+    for (var i = 0; i <= 100; i++) {
+      var l = hsl[2] - i / 100;
+      if (l < 0) break;
+      var cand = toRgb([hsl[0], hsl[1], l]);
+      if (ratio(cand, paper) >= target) { duo = cand; break; }
+    }
+    var st = document.documentElement.style;
+    st.setProperty('--paper', hex(paper)); st.setProperty('--paper-rgb', paper.join(','));
+    st.setProperty('--duo', hex(duo));     st.setProperty('--duo-rgb', duo.join(','));
+  })();
+</script>
+</body>
+</html>
