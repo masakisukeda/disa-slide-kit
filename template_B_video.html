@@ -54,6 +54,13 @@
   .logo-filters{position:absolute;width:0;height:0;overflow:hidden}
   .logo-filters #logo-duo feFlood{flood-color:var(--duo)}
 
+  /* 表紙の英字の動き：サイトのサービス資料の表紙と同じ。1文字ずつ下から出て、乗せた文字は跳ねる（動きを減らす設定では出さない） */
+  .poster .ln{display:block;overflow:hidden;padding-bottom:.04em}
+  .poster .ch{display:inline-block;will-change:transform}
+  .play .poster .ch{transform:translateY(110%);opacity:0;animation:ch-in .7s cubic-bezier(.2,1.4,.4,1) forwards;animation-delay:calc(var(--i) * 45ms + .3s)}
+  @keyframes ch-in{to{transform:none;opacity:1}}
+  .play .poster .ch.hop{animation:ch-hop .5s cubic-bezier(.3,1.6,.5,1) both}
+  @keyframes ch-hop{0%{transform:none}35%{transform:translateY(-14%) rotate(-4deg)}100%{transform:none}}
   .cover{padding-top:48px;padding-bottom:40px}
   .cover .poster{margin-top:28px}
   .cover .meta{display:flex;justify-content:space-between;align-items:flex-end;border-top:var(--rule);margin-top:36px;padding-top:12px;gap:24px;flex-wrap:wrap}
@@ -116,6 +123,28 @@
 </section>
 
 <div class="wrap"><footer><span>[タイトル]</span><span>[2026.12]</span></footer></div>
+
+<!-- 表紙の英字を1文字ずつに分ける（サイトのサービス資料の表紙と同じ処理） -->
+<script>
+  (function () {
+    const title = document.querySelector('.cover .poster');
+    if (!title || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let n = 0;
+    const lines = title.innerHTML.split(/<br\s*\/?>/i).map(t => t.trim());
+    title.setAttribute('aria-label', lines.join(' '));
+    title.innerHTML = lines.map(t => '<span class="ln" aria-hidden="true">' + t.split('').map(c => c === ' ' ? ' ' : '<span class="ch" style="--i:' + (n++) + '">' + c + '</span>').join('') + '</span>').join('');
+    document.documentElement.classList.add('play');
+    title.addEventListener('mouseover', (e) => {
+      const c = e.target.closest('.ch');
+      if (!c || c.classList.contains('hop') || getComputedStyle(c).opacity < 1) return;
+      c.classList.add('hop');
+      c.addEventListener('animationend', function done() {
+        c.classList.remove('hop'); c.style.opacity = 1; c.style.transform = 'none';
+        c.removeEventListener('animationend', done);
+      });
+    });
+  })();
+</script>
 
 <!-- 紙の色とインクの色の自動生成（template_B_vertical.html と同じ計算） -->
 <script>
