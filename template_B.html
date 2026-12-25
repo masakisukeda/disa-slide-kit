@@ -241,6 +241,19 @@
     .p-cover .slide-body, .p-cover .poster-head { pointer-events: none; }
     .p-cover .slide-body a, .p-cover .poster-head a { pointer-events: auto; }
 
+    /* 写真：スライドを開くと、少しあとに網点が消えて元の写真になる（2026-12-25）。印刷と、動きを減らす設定では網点のまま */
+    @media screen and (prefers-reduced-motion: no-preference) {
+      .slide.active .halftone { background-color: transparent; animation: ht-bg 1s 1.5s backwards; }
+      .slide.active .halftone img { filter: none; animation: ht-img 1s 1.5s backwards; }
+      .slide.active .halftone.is-faded img { opacity: 0.36; animation: ht-img 1s 1.5s backwards, ht-fade 1s 1.5s backwards; }  /* 網点が消えると暗くなるので薄めて、重なる英字を読めるようにする */
+      .slide.active .halftone.is-faded:hover img { opacity: 1; }
+      .slide.active .halftone::before, .slide.active .halftone::after { opacity: 0; animation: ht-dot 1s 1.5s backwards; }
+    }
+    @keyframes ht-bg { from { background-color: var(--duo); } }
+    @keyframes ht-img { from { filter: grayscale(1) contrast(1.15) brightness(1.08); } }
+    @keyframes ht-fade { from { opacity: 0.62; } }
+    @keyframes ht-dot { from { opacity: 1; } }
+
     /* ---------- 1. 表紙 ---------- */
     .p-cover .halftone {
       position: absolute; left: 0; right: 44%; bottom: 0; height: 64%;  /* 写真は左に寄せ、右下の和文は紙の上に置く */
