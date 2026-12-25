@@ -849,13 +849,17 @@
           if (ratio(cand, paper) >= target) { duo = cand; break; }
         }
         if (lum(paper) < 0.2) console.warn('[パターンB] 紙の色が暗すぎます。明るい色にしてください:', hex(paper));
+        // 紙は明るさ（相対輝度）0.78以上になるまで白に寄せる。インクは元の色から作ったあとなので変わらない（2026-12-18 すけさん：
+        // 中くらいの明るさの鮮やかな色を紙にすると、コントラスト比が同じでも文字が読みにくい）
+        var base = paper;
+        for (var w = 1; w <= 100 && lum(paper) < 0.78; w++) paper = base.map(function (v) { return Math.round(v + (255 - v) * w / 100); });
 
         var s = document.documentElement.style;
         s.setProperty('--paper', hex(paper));
         s.setProperty('--paper-rgb', paper.join(', '));
         s.setProperty('--duo', hex(duo));
         s.setProperty('--duo-rgb', duo.join(', '));
-        return hex(paper);
+        return hex(base);
       }
 
       function current() {

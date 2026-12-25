@@ -220,6 +220,10 @@
       var cand = toRgb([hsl[0], hsl[1], l]);
       if (ratio(cand, paper) >= target) { duo = cand; break; }
     }
+    // 紙は明るさ（相対輝度）0.78以上になるまで白に寄せる。インクは元の色から作ったあとなので変わらない（2026-12-18 すけさん：
+    // 中くらいの明るさの鮮やかな色を紙にすると、コントラスト比が同じでも文字が読みにくい）
+    var base = paper;
+    for (var w = 1; w <= 100 && lum(paper) < 0.78; w++) paper = base.map(function (v) { return Math.round(v + (255 - v) * w / 100); });
     var st = document.documentElement.style;
     st.setProperty('--paper', hex(paper)); st.setProperty('--paper-rgb', paper.join(','));
     st.setProperty('--duo', hex(duo));     st.setProperty('--duo-rgb', duo.join(','));

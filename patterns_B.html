@@ -444,6 +444,10 @@
     .poster-rows.is-wide li { grid-template-columns: 220px 1fr 1fr; }
     .poster-rows.is-wide .row-what, .poster-rows.is-wide .row-who { font-size: var(--fs-body); font-weight: 600; line-height: 1.6; text-align: left; }
     .poster-rows.is-wide.is-inv li { padding: 4px 0; }
+    /* いちばん見てほしい1行（B-57 .is-pick）。1列目をインクで塗り、中身を太字にする。1つの一覧に1行だけ */
+    .poster-rows .is-pick .row-time { justify-self: start; padding: 1px 10px; background: var(--duo); color: var(--paper); }
+    .poster-rows .is-pick .row-what, .poster-rows .is-pick .row-who { font-weight: 900; }
+    .slide-ink .poster-rows .is-pick .row-time { background: var(--paper); color: var(--duo); }
 
     /* ============================================================
        PATTERN B-29 の5列: 小さいパネルの敷き詰め（5列。6列は .is-6）
@@ -3358,7 +3362,7 @@
           <ol class="poster-rows is-tight">
             <li class="rows-head"><span class="row-time">種類</span><span class="row-what">決めたこと</span><span class="row-who">決めた日</span></li>
             <li class="reveal"><span class="row-time">窓口</span><span class="row-what">改修の依頼は依頼票で受け、担当者1人が受け付ける</span><span class="row-who">11/10</span></li>
-            <li class="reveal"><span class="row-time">判断</span><span class="row-what">公開してよいかは担当者が決め、部長には事後に伝える</span><span class="row-who">11/10</span></li>
+            <li class="reveal is-pick"><span class="row-time">判断</span><span class="row-what">公開してよいかは担当者が決め、部長には事後に伝える</span><span class="row-who">11/10</span></li>
             <li class="reveal"><span class="row-time">頻度</span><span class="row-what">依頼の優先順位は毎週月曜にまとめて決める</span><span class="row-who">11/17</span></li>
             <li class="reveal"><span class="row-time">記録</span><span class="row-what">決めたことは共有のドライブの一覧に書く</span><span class="row-who">11/17</span></li>
             <li class="reveal"><span class="row-time">出さない</span><span class="row-what">社外に出していない数字は資料に載せない</span><span class="row-who">11/24</span></li>
@@ -3366,7 +3370,7 @@
           </ol>
           <p class="rows-note">※ 議事録は11/10〜12/01の4回分。決まっていないことは空欄の一覧（B-40）にまとめる</p>
         </div>
-        <div class="pattern-note"><strong>使いどころ:</strong> 決めたこと・材料・当日の流れなど、同じ形の項目を行で並べる。<strong>作り方:</strong> <code>ol.poster-rows</code> の1行目に <code>.rows-head</code>。列は「短い見出し・中身・右寄せの補足」。行が多いときは <code>.is-tight</code>、1列目が長いときは <code>.is-src</code>。2列目と3列目がどちらも文なら <code>.is-wide</code>（列を広げる）と <code>.is-inv</code>（行を詰める）を足す。<strong>注意:</strong> 10行まで。中身は1行に収める。</div>
+        <div class="pattern-note"><strong>使いどころ:</strong> 決めたこと・材料・当日の流れなど、同じ形の項目を行で並べる。<strong>作り方:</strong> <code>ol.poster-rows</code> の1行目に <code>.rows-head</code>。列は「短い見出し・中身・右寄せの補足」。行が多いときは <code>.is-tight</code>、1列目が長いときは <code>.is-src</code>。2列目と3列目がどちらも文なら <code>.is-wide</code>（列を広げる）と <code>.is-inv</code>（行を詰める）を足す。いちばん見てほしい1行の <code>li</code> に <code>.is-pick</code> を付けると、1列目がインクの塗りになり中身が太字になる（1列目は「01」のような番号でもよい）。<strong>注意:</strong> 10行まで。中身は1行に収める。<code>.is-pick</code> は1つの一覧に1行だけ。</div>
         <div class="poster-foot">
           <span class="slide-page-number">46 / 56</span>
           <span>PATTERN B CATALOG</span>
@@ -3870,13 +3874,17 @@
           if (ratio(cand, paper) >= target) { duo = cand; break; }
         }
         if (lum(paper) < 0.2) console.warn('[パターンB] 紙の色が暗すぎます。明るい色にしてください:', hex(paper));
+        // 紙は明るさ（相対輝度）0.78以上になるまで白に寄せる。インクは元の色から作ったあとなので変わらない（2026-12-18 すけさん：
+        // 中くらいの明るさの鮮やかな色を紙にすると、コントラスト比が同じでも文字が読みにくい）
+        var base = paper;
+        for (var w = 1; w <= 100 && lum(paper) < 0.78; w++) paper = base.map(function (v) { return Math.round(v + (255 - v) * w / 100); });
 
         var s = document.documentElement.style;
         s.setProperty('--paper', hex(paper));
         s.setProperty('--paper-rgb', paper.join(', '));
         s.setProperty('--duo', hex(duo));
         s.setProperty('--duo-rgb', duo.join(', '));
-        return hex(paper);
+        return hex(base);
       }
 
       function current() {
